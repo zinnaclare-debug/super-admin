@@ -4,6 +4,26 @@ namespace App\Support;
 
 final class ClassicResultComponents
 {
+    public static function hasEnteredScores(mixed $value): bool
+    {
+        $decoded = is_string($value) ? json_decode($value, true) : null;
+        $components = is_array($value) ? $value : (is_array($decoded) ? $decoded : []);
+
+        if (! is_array($components)) {
+            return false;
+        }
+
+        if (filter_var($components['_initialized'] ?? false, FILTER_VALIDATE_BOOL)) {
+            return true;
+        }
+
+        $psychomotor = is_array($components['psychomotor'] ?? null) ? $components['psychomotor'] : [];
+
+        return collect($psychomotor)->contains(fn ($score) => (float) $score > 0)
+            || (float) ($components['quiz'] ?? 0) > 0
+            || (float) ($components['note_copying'] ?? 0) > 0;
+    }
+
     public static function defaults(?array $schema = null): array
     {
         $sourceSchema = is_array($schema) ? $schema : [];
@@ -38,11 +58,11 @@ final class ClassicResultComponents
         // uninitialised objects as the configured defaults. New staff edits carry
         // _initialized, which preserves intentional zero scores.
         $legacyEmpty = $hasSavedComponents
-            && !$isInitialized
+            && ! $isInitialized
             && array_sum(array_map(fn ($value) => (int) $value, $psychomotor)) === 0
             && (int) ($source['quiz'] ?? 0) === 0
             && (int) ($source['note_copying'] ?? 0) === 0;
-        if (($sourceSchema['layout'] ?? null) === 'classic' && (!$hasSavedComponents || $legacyEmpty)) {
+        if (($sourceSchema['layout'] ?? null) === 'classic' && (! $hasSavedComponents || $legacyEmpty)) {
             return [...$defaults, '_initialized' => false];
         }
 

@@ -49,12 +49,12 @@ class AssessmentSchema
             // CA, examination, psychomotor, quiz, and note-copying maxima.
             $normalizedCa[$index] = max(0, min(100, (int) ($caMaxes[$index] ?? 0)));
             $label = trim((string) ($caLabels[$index] ?? ''));
-            $labels[$index] = $label !== '' ? substr($label, 0, 30) : 'CA' . ($index + 1);
+            $labels[$index] = $label !== '' ? substr($label, 0, 30) : 'CA'.($index + 1);
             $normalizedPsychomotor[$index] = $isClassic
                 ? max(0, min(100, (int) ($psychomotorMaxes[$index] ?? 0)))
                 : 0;
             $psychomotorLabel = trim((string) ($psychomotorLabels[$index] ?? ''));
-            $normalizedPsychomotorLabels[$index] = $psychomotorLabel !== '' ? substr($psychomotorLabel, 0, 30) : 'P' . ($index + 1);
+            $normalizedPsychomotorLabels[$index] = $psychomotorLabel !== '' ? substr($psychomotorLabel, 0, 30) : 'P'.($index + 1);
         }
 
         $quizMax = $isClassic ? max(0, min(100, (int) ($schema['quiz_max'] ?? 5))) : 0;
@@ -213,7 +213,7 @@ class AssessmentSchema
 
     public static function componentsTotal(mixed $rawComponents, array $schema): int
     {
-        if (!self::usesClassicComponents($schema)) {
+        if (! self::usesClassicComponents($schema)) {
             return 0;
         }
 
@@ -235,6 +235,27 @@ class AssessmentSchema
 
         return round(min(100, self::breakdownTotal($breakdown) + $examScore + self::componentsTotal($rawComponents, $normalized)), 1);
     }
+
+    public static function totalForResult(
+        mixed $rawBreakdown,
+        mixed $legacyCa,
+        mixed $exam,
+        mixed $rawComponents,
+        mixed $savedProfile,
+        array $fallbackSchema
+    ): float {
+        $schema = self::schemaForResult($savedProfile, $fallbackSchema);
+        $breakdown = self::normalizeBreakdown($rawBreakdown, $schema, (float) ($legacyCa ?? 0));
+
+        return self::totalFromScores(
+            $breakdown,
+            self::breakdownTotal($breakdown),
+            (float) ($exam ?? 0),
+            $rawComponents,
+            $schema
+        );
+    }
+
     public static function activeCaIndices(array $schema): array
     {
         $indices = [];
@@ -273,8 +294,8 @@ class AssessmentSchema
 
             if (array_key_exists($i, $source)) {
                 $value = (float) $source[$i];
-            } elseif (array_key_exists('ca' . ($i + 1), $source)) {
-                $value = (float) $source['ca' . ($i + 1)];
+            } elseif (array_key_exists('ca'.($i + 1), $source)) {
+                $value = (float) $source['ca'.($i + 1)];
             }
 
             $breakdown[$i] = round(max(0, min((float) $caMaxes[$i], $value)), 1);
@@ -314,8 +335,8 @@ class AssessmentSchema
         foreach (self::activeCaIndices($normalizedSchema) as $index) {
             $score = self::formatScore($breakdown[$index] ?? 0);
             $max = (int) ($normalizedSchema['ca_maxes'][$index] ?? 0);
-            $label = (string) ($normalizedSchema['ca_labels'][$index] ?? ('CA' . ($index + 1)));
-            $parts[] = $label . ': ' . $score . '/' . $max;
+            $label = (string) ($normalizedSchema['ca_labels'][$index] ?? ('CA'.($index + 1)));
+            $parts[] = $label.': '.$score.'/'.$max;
         }
 
         return implode(', ', $parts);

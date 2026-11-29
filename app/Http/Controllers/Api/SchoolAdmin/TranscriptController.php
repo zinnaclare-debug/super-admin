@@ -7,8 +7,8 @@ use App\Jobs\GenerateSchoolAdminDocumentJob;
 use App\Models\AcademicSession;
 use App\Models\Enrollment;
 use App\Models\GeneratedDocument;
-use App\Models\SchoolClass;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\StudentBehaviourRating;
@@ -16,8 +16,10 @@ use App\Models\Term;
 use App\Models\TermAttendanceSetting;
 use App\Models\TermSubject;
 use App\Models\User;
-use App\Support\GeneratedDocumentData;
+use App\Support\AssessmentSchema;
 use App\Support\BehaviourSchema;
+use App\Support\ClassicResultComponents;
+use App\Support\GeneratedDocumentData;
 use App\Support\GradingSchema;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -38,7 +40,7 @@ class TranscriptController extends Controller
         int $studentId,
         int $termId
     ): ?User {
-        if (!empty($class->class_teacher_user_id)) {
+        if (! empty($class->class_teacher_user_id)) {
             $teacher = User::where('id', (int) $class->class_teacher_user_id)
                 ->where('school_id', $schoolId)
                 ->first(['id', 'name', 'email']);
@@ -48,9 +50,9 @@ class TranscriptController extends Controller
         }
 
         if (
-            !Schema::hasTable('class_departments')
-            || !Schema::hasColumn('class_departments', 'class_teacher_user_id')
-            || !Schema::hasColumn('enrollments', 'department_id')
+            ! Schema::hasTable('class_departments')
+            || ! Schema::hasColumn('class_departments', 'class_teacher_user_id')
+            || ! Schema::hasColumn('enrollments', 'department_id')
         ) {
             return null;
         }
@@ -75,7 +77,7 @@ class TranscriptController extends Controller
                 ->where('id', $departmentId)
                 ->value('class_teacher_user_id');
 
-            if (!empty($teacherUserId)) {
+            if (! empty($teacherUserId)) {
                 $teacher = User::where('id', (int) $teacherUserId)
                     ->where('school_id', $schoolId)
                     ->first(['id', 'name', 'email']);
@@ -91,8 +93,8 @@ class TranscriptController extends Controller
             ->whereNotNull('class_teacher_user_id')
             ->distinct()
             ->pluck('class_teacher_user_id')
-            ->map(fn($id) => (int) $id)
-            ->filter(fn($id) => $id > 0)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
             ->values();
 
         if ($candidateTeacherIds->count() === 1) {
@@ -136,7 +138,7 @@ class TranscriptController extends Controller
         }
 
         $resolved = $this->resolveStudent($schoolId, $email);
-        if (!$resolved) {
+        if (! $resolved) {
             return response()->json([
                 'message' => 'No student found for the supplied email address.',
             ], 404);
@@ -172,6 +174,7 @@ class TranscriptController extends Controller
 
         $termEntries = array_map(function (array $entry) {
             unset($entry['view_data']);
+
             return $entry;
         }, $entries);
         $groupedEntries = $this->groupEntriesBySessionClass($termEntries, $schoolId);
@@ -190,6 +193,7 @@ class TranscriptController extends Controller
             ],
         ]);
     }
+
     public function download(Request $request)
     {
         $payload = $request->validate([
@@ -205,11 +209,11 @@ class TranscriptController extends Controller
 
             return response($generated['pdf_output'], 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="' . $generated['file_name'] . '"',
+                'Content-Disposition' => 'attachment; filename="'.$generated['file_name'].'"',
             ]);
         } catch (\RuntimeException $e) {
             $status = $e->getCode();
-            if (!is_int($status) || $status < 400 || $status > 599) {
+            if (! is_int($status) || $status < 400 || $status > 599) {
                 $status = 422;
             }
 
@@ -236,7 +240,7 @@ class TranscriptController extends Controller
             }
 
             $resolved = $this->resolveStudent($schoolId, $email);
-            if (!$resolved) {
+            if (! $resolved) {
                 throw new \RuntimeException('No student found for the supplied email address.', 404);
             }
 
@@ -251,7 +255,7 @@ class TranscriptController extends Controller
                 'payload' => [
                     'email' => $email,
                 ],
-                'file_name' => Str::slug((string) ($studentUser->name ?: 'student')) . '_full_transcript.pdf',
+                'file_name' => Str::slug((string) ($studentUser->name ?: 'student')).'_full_transcript.pdf',
             ]);
 
             GenerateSchoolAdminDocumentJob::dispatch((int) $document->id);
@@ -262,7 +266,7 @@ class TranscriptController extends Controller
             ], 202);
         } catch (\RuntimeException $e) {
             $status = $e->getCode();
-            if (!is_int($status) || $status < 400 || $status > 599) {
+            if (! is_int($status) || $status < 400 || $status > 599) {
                 $status = 422;
             }
 
@@ -278,7 +282,7 @@ class TranscriptController extends Controller
             ->where('school_id', $schoolId)
             ->first();
 
-        if (!$user || $user->role !== 'school_admin') {
+        if (! $user || $user->role !== 'school_admin') {
             throw new \RuntimeException('School admin user not found for transcript generation.');
         }
 
@@ -297,7 +301,7 @@ class TranscriptController extends Controller
         }
 
         $resolved = $this->resolveStudent($schoolId, $email);
-        if (!$resolved) {
+        if (! $resolved) {
             throw new \RuntimeException('No student found for the supplied email address.', 404);
         }
 
@@ -399,6 +403,7 @@ class TranscriptController extends Controller
         $schoolId = (int) data_get($firstViewData, 'school.id', 0);
         $groups = $this->groupEntriesBySessionClass(array_map(function (array $entry) {
             unset($entry['view_data']);
+
             return $entry;
         }, $entries), $schoolId);
         $lastViewData = $entries[count($entries) - 1]['view_data'] ?? $firstViewData;
@@ -419,11 +424,11 @@ class TranscriptController extends Controller
 
         $html = mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8');
 
-        $options = new Options();
+        $options = new Options;
         $options->set('isHtml5ParserEnabled', true);
         $options->set('isRemoteEnabled', true);
-        $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'dompdf';
-        if (!is_dir($dompdfTempDir)) {
+        $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'dompdf';
+        if (! is_dir($dompdfTempDir)) {
             @mkdir($dompdfTempDir, 0775, true);
         }
         $options->set('tempDir', $dompdfTempDir);
@@ -446,6 +451,7 @@ class TranscriptController extends Controller
         $schoolId = (int) data_get($firstViewData, 'school.id', 0);
         $groups = $this->groupEntriesBySessionClass(array_map(function (array $entry) {
             unset($entry['view_data']);
+
             return $entry;
         }, $entries), $schoolId);
 
@@ -466,8 +472,9 @@ class TranscriptController extends Controller
         foreach ($groupPages as $pageIndex => $groupPage) {
             $groupCells = '';
             for ($i = 0; $i < 3; $i++) {
-                if (!isset($groupPage[$i])) {
+                if (! isset($groupPage[$i])) {
                     $groupCells .= '<td style="width:33.33%; border:0; padding:0 4px;"></td>';
+
                     continue;
                 }
 
@@ -478,13 +485,13 @@ class TranscriptController extends Controller
                 $rowsHtml = '';
                 foreach ((array) ($group['rows'] ?? []) as $row) {
                     $rowsHtml .= '<tr>'
-                        . '<td>' . e(strtoupper((string) ($row['subject_name'] ?? '-'))) . '</td>'
-                        . '<td style="text-align:center;">' . ($row['first_total'] === null ? '-' : (int) $row['first_total']) . '</td>'
-                        . '<td style="text-align:center;">' . ($row['second_total'] === null ? '-' : (int) $row['second_total']) . '</td>'
-                        . '<td style="text-align:center;">' . ($row['third_total'] === null ? '-' : (int) $row['third_total']) . '</td>'
-                        . '<td style="text-align:center;">' . ($row['annual_average'] === null ? '-' : number_format((float) $row['annual_average'], 2)) . '</td>'
-                        . '<td style="text-align:center;">' . e(strtoupper((string) ($row['annual_grade'] ?? '-'))) . '</td>'
-                        . '</tr>';
+                        .'<td>'.e(strtoupper((string) ($row['subject_name'] ?? '-'))).'</td>'
+                        .'<td style="text-align:center;">'.($row['first_total'] === null ? '-' : (int) $row['first_total']).'</td>'
+                        .'<td style="text-align:center;">'.($row['second_total'] === null ? '-' : (int) $row['second_total']).'</td>'
+                        .'<td style="text-align:center;">'.($row['third_total'] === null ? '-' : (int) $row['third_total']).'</td>'
+                        .'<td style="text-align:center;">'.($row['annual_average'] === null ? '-' : number_format((float) $row['annual_average'], 2)).'</td>'
+                        .'<td style="text-align:center;">'.e(strtoupper((string) ($row['annual_grade'] ?? '-'))).'</td>'
+                        .'</tr>';
                 }
 
                 if ($rowsHtml === '') {
@@ -492,74 +499,74 @@ class TranscriptController extends Controller
                 }
 
                 $groupCells .= '<td style="width:33.33%; vertical-align:top; border:0; padding:0 4px;">'
-                    . '<div style="border:1px solid #222;">'
-                    . '<div style="padding:5px 6px; border-bottom:1px solid #222; font-weight:700; text-align:center;">'
-                    . 'SESSION: ' . e($sessionName) . ' | CLASS: ' . e($className)
-                    . '</div>'
-                    . '<table style="width:100%; border-collapse:collapse; margin-top:0;">'
-                    . '<thead><tr><th style="width:34%;">SUBJECT</th><th style="width:11%; text-align:center;">FIRST</th><th style="width:11%; text-align:center;">SECOND</th><th style="width:11%; text-align:center;">THIRD</th><th style="width:17%; text-align:center;">ANNUAL AVG</th><th style="width:16%; text-align:center;">ANNUAL GRADE</th></tr></thead>'
-                    . '<tbody>' . $rowsHtml . '</tbody>'
-                    . '</table>'
-                    . '</div>'
-                    . '</td>';
+                    .'<div style="border:1px solid #222;">'
+                    .'<div style="padding:5px 6px; border-bottom:1px solid #222; font-weight:700; text-align:center;">'
+                    .'SESSION: '.e($sessionName).' | CLASS: '.e($className)
+                    .'</div>'
+                    .'<table style="width:100%; border-collapse:collapse; margin-top:0;">'
+                    .'<thead><tr><th style="width:34%;">SUBJECT</th><th style="width:11%; text-align:center;">FIRST</th><th style="width:11%; text-align:center;">SECOND</th><th style="width:11%; text-align:center;">THIRD</th><th style="width:17%; text-align:center;">ANNUAL AVG</th><th style="width:16%; text-align:center;">ANNUAL GRADE</th></tr></thead>'
+                    .'<tbody>'.$rowsHtml.'</tbody>'
+                    .'</table>'
+                    .'</div>'
+                    .'</td>';
             }
 
-            $pageBlocks[] = '<div style="' . ($pageIndex > 0 ? 'page-break-before: always;' : '') . ' margin-top:10px;">'
-                . '<table style="width:100%; border-collapse:collapse; margin-top:0;"><tr>'
-                . $groupCells
-                . '</tr></table>'
-                . '</div>';
+            $pageBlocks[] = '<div style="'.($pageIndex > 0 ? 'page-break-before: always;' : '').' margin-top:10px;">'
+                .'<table style="width:100%; border-collapse:collapse; margin-top:0;"><tr>'
+                .$groupCells
+                .'</tr></table>'
+                .'</div>';
         }
 
         $html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Transcript</title>'
-            . '<style>'
-            . 'body{font-family:DejaVu Sans,Arial,sans-serif;font-size:10px;color:#111;}'
-            . '.sheet{position:relative;border:1px solid #d1d5db;padding:10px;overflow:hidden;}'
-            . '.wm{position:fixed;top:34%;left:50%;width:300px;height:300px;margin-left:-150px;opacity:.06;object-fit:contain;z-index:0;}'
-            . '.content{position:relative;z-index:1;}'
-            . 'h1{margin:0;font-size:18px;text-align:center;}'
-            . 'h2{margin:3px 0 0 0;font-size:11px;text-align:center;}'
-            . 'h3{margin:3px 0 8px 0;font-size:11px;text-align:center;letter-spacing:.8px;}'
-            . 'table{width:100%;border-collapse:collapse;margin-top:8px;}'
-            . 'th,td{border:1px solid #222;padding:4px;}'
-            . 'th{background:#f3f4f6;text-align:left;}'
-            . '.meta td,.meta th{font-size:10px;}'
-            . '.head td{border:1px solid #222;padding:4px;vertical-align:middle;}'
-            . '</style></head><body><div class="sheet">'
-            . ($schoolLogoDataUri !== '' ? '<img class="wm" src="' . e($schoolLogoDataUri) . '" alt="" />' : '')
-            . '<div class="content">'
-            . '<table class="head"><tr>'
-            . '<td style="width:82px;text-align:center;">'
-            . ($studentPhotoDataUri !== '' ? '<img src="' . e($studentPhotoDataUri) . '" alt="Student Photo" style="width:72px;height:72px;object-fit:cover;border:1px solid #222;" />' : '<div style="width:72px;height:72px;border:1px solid #222;"></div>')
-            . '</td>'
-            . '<td>'
-            . '<h1>' . e($schoolName) . '</h1>'
-            . '<h2>' . e($schoolLocation) . '</h2>'
-            . '<h3>STUDENT TRANSCRIPT</h3>'
-            . '</td>'
-            . '<td style="width:82px;text-align:center;">'
-            . ($schoolLogoDataUri !== '' ? '<img src="' . e($schoolLogoDataUri) . '" alt="School Logo" style="width:72px;height:72px;object-fit:contain;border:1px solid #222;" />' : '<div style="width:72px;height:72px;border:1px solid #222;"></div>')
-            . '</td>'
-            . '</tr></table>'
-            . '<table class="meta">'
-            . '<tr><th style="width:20%;">Student</th><td style="width:30%;">' . e($studentName) . '</td><th style="width:20%;">Serial No</th><td style="width:30%;">' . e($studentSerial) . '</td></tr>'
-            . '<tr><th>Email</th><td colspan="3">' . e($studentEmail) . '</td></tr>'
-            . '</table>'
-            . implode("\n", $pageBlocks)
-            . '<table class="meta" style="margin-top:10px;">'
-            . '<tr><th style="width:24%;">Head of School Name</th><td>' . e($headName) . '</td></tr>'
-            . '<tr><th style="width:24%;">Head of School Comment</th><td>' . e($headComment) . '</td></tr>'
-            . '<tr><th>Class Teacher Comment</th><td>' . e($teacherComment) . '</td></tr>'
-            . '</table>'
-            . '</div></div></body></html>';
+            .'<style>'
+            .'body{font-family:DejaVu Sans,Arial,sans-serif;font-size:10px;color:#111;}'
+            .'.sheet{position:relative;border:1px solid #d1d5db;padding:10px;overflow:hidden;}'
+            .'.wm{position:fixed;top:34%;left:50%;width:300px;height:300px;margin-left:-150px;opacity:.06;object-fit:contain;z-index:0;}'
+            .'.content{position:relative;z-index:1;}'
+            .'h1{margin:0;font-size:18px;text-align:center;}'
+            .'h2{margin:3px 0 0 0;font-size:11px;text-align:center;}'
+            .'h3{margin:3px 0 8px 0;font-size:11px;text-align:center;letter-spacing:.8px;}'
+            .'table{width:100%;border-collapse:collapse;margin-top:8px;}'
+            .'th,td{border:1px solid #222;padding:4px;}'
+            .'th{background:#f3f4f6;text-align:left;}'
+            .'.meta td,.meta th{font-size:10px;}'
+            .'.head td{border:1px solid #222;padding:4px;vertical-align:middle;}'
+            .'</style></head><body><div class="sheet">'
+            .($schoolLogoDataUri !== '' ? '<img class="wm" src="'.e($schoolLogoDataUri).'" alt="" />' : '')
+            .'<div class="content">'
+            .'<table class="head"><tr>'
+            .'<td style="width:82px;text-align:center;">'
+            .($studentPhotoDataUri !== '' ? '<img src="'.e($studentPhotoDataUri).'" alt="Student Photo" style="width:72px;height:72px;object-fit:cover;border:1px solid #222;" />' : '<div style="width:72px;height:72px;border:1px solid #222;"></div>')
+            .'</td>'
+            .'<td>'
+            .'<h1>'.e($schoolName).'</h1>'
+            .'<h2>'.e($schoolLocation).'</h2>'
+            .'<h3>STUDENT TRANSCRIPT</h3>'
+            .'</td>'
+            .'<td style="width:82px;text-align:center;">'
+            .($schoolLogoDataUri !== '' ? '<img src="'.e($schoolLogoDataUri).'" alt="School Logo" style="width:72px;height:72px;object-fit:contain;border:1px solid #222;" />' : '<div style="width:72px;height:72px;border:1px solid #222;"></div>')
+            .'</td>'
+            .'</tr></table>'
+            .'<table class="meta">'
+            .'<tr><th style="width:20%;">Student</th><td style="width:30%;">'.e($studentName).'</td><th style="width:20%;">Serial No</th><td style="width:30%;">'.e($studentSerial).'</td></tr>'
+            .'<tr><th>Email</th><td colspan="3">'.e($studentEmail).'</td></tr>'
+            .'</table>'
+            .implode("\n", $pageBlocks)
+            .'<table class="meta" style="margin-top:10px;">'
+            .'<tr><th style="width:24%;">Head of School Name</th><td>'.e($headName).'</td></tr>'
+            .'<tr><th style="width:24%;">Head of School Comment</th><td>'.e($headComment).'</td></tr>'
+            .'<tr><th>Class Teacher Comment</th><td>'.e($teacherComment).'</td></tr>'
+            .'</table>'
+            .'</div></div></body></html>';
 
         $html = mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8');
 
-        $options = new Options();
+        $options = new Options;
         $options->set('isHtml5ParserEnabled', true);
         $options->set('isRemoteEnabled', true);
-        $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'dompdf';
-        if (!is_dir($dompdfTempDir)) {
+        $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'dompdf';
+        if (! is_dir($dompdfTempDir)) {
             @mkdir($dompdfTempDir, 0775, true);
         }
         $options->set('tempDir', $dompdfTempDir);
@@ -593,6 +600,7 @@ class TranscriptController extends Controller
 
         return $sessions->map(function (AcademicSession $session) use ($termsBySession) {
             $session->terms = $termsBySession->get($session->id, collect());
+
             return $session;
         });
     }
@@ -643,6 +651,7 @@ class TranscriptController extends Controller
         }
 
         $fallback = $sessionTerms->firstWhere('is_current', true) ?: $sessionTerms->first();
+
         return $fallback ? collect([$fallback]) : collect();
     }
 
@@ -653,7 +662,7 @@ class TranscriptController extends Controller
             ->whereRaw('LOWER(email) = ?', [$email])
             ->first(['id', 'name', 'email', 'username', 'school_id', 'photo_path']);
 
-        if (!$studentUser) {
+        if (! $studentUser) {
             return null;
         }
 
@@ -661,7 +670,7 @@ class TranscriptController extends Controller
             ->where('user_id', $studentUser->id)
             ->first();
 
-        if (!$student) {
+        if (! $student) {
             return null;
         }
 
@@ -713,6 +722,7 @@ class TranscriptController extends Controller
             if (preg_match('/(\d{4})/', $year, $m)) {
                 return (int) $m[1];
             }
+
             return (int) $session->id;
         })->values();
 
@@ -781,6 +791,7 @@ class TranscriptController extends Controller
         if (preg_match('/(\d{4})/', $academicYear, $m)) {
             return (int) $m[1];
         }
+
         return $fallbackId;
     }
 
@@ -825,6 +836,7 @@ class TranscriptController extends Controller
         if (str_contains($name, 'third') || preg_match('/\b3(rd)?\b/', $name)) {
             return 3;
         }
+
         return 9;
     }
 
@@ -847,7 +859,7 @@ class TranscriptController extends Controller
                 (int) $term->id,
                 (int) $student->id
             );
-            if (!$classId) {
+            if (! $classId) {
                 continue;
             }
 
@@ -855,11 +867,11 @@ class TranscriptController extends Controller
                 ->where('school_id', $schoolId)
                 ->where('academic_session_id', $session->id)
                 ->first();
-            if (!$class) {
+            if (! $class) {
                 continue;
             }
 
-            $rows = $this->subjectRows($schoolId, (int) $class->id, (int) $term->id, (int) $student->id);
+            $rows = $this->subjectRows($schoolId, (int) $class->id, (int) $term->id, (int) $student->id, $school, $class);
             $gradedRows = array_values(array_filter($rows, function (array $row) {
                 return (bool) ($row['has_result'] ?? false);
             }));
@@ -1017,8 +1029,25 @@ class TranscriptController extends Controller
         return $classFromEnrollmentSession ? (int) $classFromEnrollmentSession : null;
     }
 
-    private function subjectRows(int $schoolId, int $classId, int $termId, int $studentId): array
-    {
+    private function subjectRows(
+        int $schoolId,
+        int $classId,
+        int $termId,
+        int $studentId,
+        ?School $school = null,
+        ?SchoolClass $class = null
+    ): array {
+        $school ??= School::find($schoolId);
+        $class ??= SchoolClass::where('id', $classId)->where('school_id', $schoolId)->first();
+        $assessmentSchema = AssessmentSchema::schemaForTemplateClass(
+            $school?->assessment_schema,
+            $class?->level,
+            $class?->name,
+            $school?->result_template_config,
+            $school?->class_templates
+        );
+        $hasClassicComponents = Schema::hasColumn('results', 'classic_components');
+        $hasAssessmentProfile = Schema::hasColumn('results', 'assessment_profile');
         $subjects = TermSubject::query()
             ->where('term_subjects.school_id', $schoolId)
             ->where('term_subjects.class_id', $classId)
@@ -1035,7 +1064,10 @@ class TranscriptController extends Controller
                 'results.id as result_id',
                 'results.student_id as result_student_id',
                 'results.ca',
+                ...(Schema::hasColumn('results', 'ca_breakdown') ? ['results.ca_breakdown'] : [DB::raw('NULL as ca_breakdown')]),
                 'results.exam',
+                ...($hasClassicComponents ? ['results.classic_components'] : [DB::raw('NULL as classic_components')]),
+                ...($hasAssessmentProfile ? ['results.assessment_profile'] : [DB::raw('NULL as assessment_profile')]),
                 'results.created_at as result_created_at',
                 'results.updated_at as result_updated_at',
             ])
@@ -1043,19 +1075,32 @@ class TranscriptController extends Controller
             ->get();
 
         $termSubjectIds = $subjects->pluck('term_subject_id')->map(fn ($id) => (int) $id)->all();
-        $subjectStats = $this->buildSubjectStats($schoolId, $termSubjectIds);
+        $subjectStats = $this->buildSubjectStats($schoolId, $termSubjectIds, $assessmentSchema);
 
         return $subjects
-            ->map(function ($r) use ($subjectStats, $studentId, $schoolId) {
-                $ca = (float) ($r->ca ?? 0);
-                $exam = (float) ($r->exam ?? 0);
-                $total = $ca + $exam;
+            ->map(function ($r) use ($subjectStats, $studentId, $schoolId, $assessmentSchema) {
+                $rowSchema = AssessmentSchema::schemaForResult($r->assessment_profile ?? null, $assessmentSchema);
                 $hasResult = $this->isResultRecordGraded(
                     $r->result_id ?? null,
                     $r->ca ?? null,
                     $r->exam ?? null,
                     $r->result_created_at ?? null,
-                    $r->result_updated_at ?? null
+                    $r->result_updated_at ?? null,
+                    $r->classic_components ?? null
+                );
+                $caBreakdown = AssessmentSchema::normalizeBreakdown(
+                    $r->ca_breakdown ?? null,
+                    $rowSchema,
+                    (float) ($r->ca ?? 0)
+                );
+                $ca = AssessmentSchema::breakdownTotal($caBreakdown);
+                $exam = max(0, min((float) $rowSchema['exam_max'], (float) ($r->exam ?? 0)));
+                $total = AssessmentSchema::totalFromScores(
+                    $caBreakdown,
+                    $ca,
+                    $exam,
+                    $r->classic_components ?? null,
+                    $rowSchema
                 );
                 $termSubjectId = (int) $r->term_subject_id;
                 $stats = $subjectStats[$termSubjectId] ?? null;
@@ -1068,6 +1113,7 @@ class TranscriptController extends Controller
                     'has_result' => $hasResult,
                     'ca' => $hasResult ? $ca : '-',
                     'exam' => $hasResult ? $exam : '-',
+                    'classic_components' => ClassicResultComponents::normalize($r->classic_components ?? null, $rowSchema),
                     'total' => $hasResult ? $total : '-',
                     'min_score' => $hasResult ? ($stats['min_score'] ?? 0) : '-',
                     'max_score' => $hasResult ? ($stats['max_score'] ?? 0) : '-',
@@ -1085,12 +1131,12 @@ class TranscriptController extends Controller
     private function filterGradedEntries(array $entries): array
     {
         return array_values(array_filter($entries, function (array $entry) {
-            if (!empty($entry['is_graded'])) {
+            if (! empty($entry['is_graded'])) {
                 return true;
             }
 
             foreach ((array) ($entry['rows'] ?? []) as $row) {
-                if (!empty($row['has_result'])) {
+                if (! empty($row['has_result'])) {
                     return true;
                 }
             }
@@ -1106,9 +1152,9 @@ class TranscriptController extends Controller
         foreach ($entries as $entry) {
             $sessionId = (int) data_get($entry, 'session.id', 0);
             $classId = (int) data_get($entry, 'class.id', 0);
-            $groupKey = $sessionId . '|' . $classId;
+            $groupKey = $sessionId.'|'.$classId;
 
-            if (!isset($groups[$groupKey])) {
+            if (! isset($groups[$groupKey])) {
                 $groups[$groupKey] = [
                     'session' => (array) ($entry['session'] ?? []),
                     'class' => (array) ($entry['class'] ?? []),
@@ -1139,8 +1185,8 @@ class TranscriptController extends Controller
                     continue;
                 }
 
-                $subjectKey = strtolower($subjectName) . '|' . strtolower((string) ($row['subject_code'] ?? ''));
-                if (!isset($groups[$groupKey]['subjects'][$subjectKey])) {
+                $subjectKey = strtolower($subjectName).'|'.strtolower((string) ($row['subject_code'] ?? ''));
+                if (! isset($groups[$groupKey]['subjects'][$subjectKey])) {
                     $groups[$groupKey]['subjects'][$subjectKey] = [
                         'subject_name' => $subjectName,
                         'subject_code' => (string) ($row['subject_code'] ?? ''),
@@ -1150,7 +1196,7 @@ class TranscriptController extends Controller
                     ];
                 }
 
-                $groups[$groupKey]['subjects'][$subjectKey][$termSlot . '_total'] = (float) ($row['total'] ?? 0);
+                $groups[$groupKey]['subjects'][$subjectKey][$termSlot.'_total'] = (float) ($row['total'] ?? 0);
             }
         }
 
@@ -1168,7 +1214,7 @@ class TranscriptController extends Controller
                     $row['third_total'] ?? null,
                 ], fn ($v) => $v !== null));
 
-                $annualAverage = !empty($scores)
+                $annualAverage = ! empty($scores)
                     ? (float) round(array_sum($scores) / count($scores), 2)
                     : null;
                 $row['annual_average'] = $annualAverage;
@@ -1210,7 +1256,7 @@ class TranscriptController extends Controller
         return $result;
     }
 
-    private function buildSubjectStats(int $schoolId, array $termSubjectIds): array
+    private function buildSubjectStats(int $schoolId, array $termSubjectIds, array $assessmentSchema): array
     {
         if (empty($termSubjectIds)) {
             return [];
@@ -1219,7 +1265,18 @@ class TranscriptController extends Controller
         $rows = DB::table('results')
             ->where('school_id', $schoolId)
             ->whereIn('term_subject_id', $termSubjectIds)
-            ->select(['id', 'term_subject_id', 'student_id', 'ca', 'exam', 'created_at', 'updated_at'])
+            ->select([
+                'id',
+                'term_subject_id',
+                'student_id',
+                'ca',
+                ...(Schema::hasColumn('results', 'ca_breakdown') ? ['ca_breakdown'] : [DB::raw('NULL as ca_breakdown')]),
+                'exam',
+                ...(Schema::hasColumn('results', 'classic_components') ? ['classic_components'] : [DB::raw('NULL as classic_components')]),
+                ...(Schema::hasColumn('results', 'assessment_profile') ? ['assessment_profile'] : [DB::raw('NULL as assessment_profile')]),
+                'created_at',
+                'updated_at',
+            ])
             ->get();
 
         $gradedRows = $rows->filter(function ($row) {
@@ -1228,7 +1285,8 @@ class TranscriptController extends Controller
                 $row->ca ?? null,
                 $row->exam ?? null,
                 $row->created_at ?? null,
-                $row->updated_at ?? null
+                $row->updated_at ?? null,
+                $row->classic_components ?? null
             );
         });
 
@@ -1237,10 +1295,19 @@ class TranscriptController extends Controller
 
         foreach ($grouped as $termSubjectId => $subjectRows) {
             $totals = $subjectRows
-                ->map(fn ($row) => [
-                    'student_id' => (int) $row->student_id,
-                    'total' => (float) $row->ca + (float) $row->exam,
-                ])
+                ->map(function ($row) use ($assessmentSchema) {
+                    return [
+                        'student_id' => (int) $row->student_id,
+                        'total' => AssessmentSchema::totalForResult(
+                            $row->ca_breakdown ?? null,
+                            $row->ca ?? 0,
+                            $row->exam ?? 0,
+                            $row->classic_components ?? null,
+                            $row->assessment_profile ?? null,
+                            $assessmentSchema
+                        ),
+                    ];
+                })
                 ->values();
 
             if ($totals->isEmpty()) {
@@ -1250,6 +1317,7 @@ class TranscriptController extends Controller
                     'class_average' => 0,
                     'positions' => [],
                 ];
+
                 continue;
             }
 
@@ -1288,7 +1356,8 @@ class TranscriptController extends Controller
         $ca,
         $exam,
         $createdAt,
-        $updatedAt
+        $updatedAt,
+        $classicComponents = null
     ): bool {
         if (empty($resultId)) {
             return false;
@@ -1296,7 +1365,7 @@ class TranscriptController extends Controller
 
         $caScore = (float) ($ca ?? 0);
         $examScore = (float) ($exam ?? 0);
-        if (($caScore + $examScore) > 0) {
+        if (($caScore + $examScore) > 0 || ClassicResultComponents::hasEnteredScores($classicComponents)) {
             return true;
         }
 
@@ -1342,14 +1411,14 @@ class TranscriptController extends Controller
 
         $mod100 = $position % 100;
         if ($mod100 >= 11 && $mod100 <= 13) {
-            return $position . 'th';
+            return $position.'th';
         }
 
         return match ($position % 10) {
-            1 => $position . 'st',
-            2 => $position . 'nd',
-            3 => $position . 'rd',
-            default => $position . 'th',
+            1 => $position.'st',
+            2 => $position.'nd',
+            3 => $position.'rd',
+            default => $position.'th',
         };
     }
 
@@ -1380,12 +1449,12 @@ class TranscriptController extends Controller
     private function toDataUri(?string $storagePath): ?string
     {
         try {
-            if (!$storagePath) {
+            if (! $storagePath) {
                 return null;
             }
 
             $fullPath = Storage::disk('public')->path($storagePath);
-            if (!is_file($fullPath)) {
+            if (! is_file($fullPath)) {
                 return null;
             }
 
@@ -1397,12 +1466,12 @@ class TranscriptController extends Controller
 
             $mime = strtolower((string) (mime_content_type($fullPath) ?: ''));
             $allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/bmp'];
-            if (!in_array($mime, $allowedMimes, true)) {
+            if (! in_array($mime, $allowedMimes, true)) {
                 return null;
             }
 
             $binary = @file_get_contents($fullPath);
-            if (!is_string($binary) || $binary === '') {
+            if (! is_string($binary) || $binary === '') {
                 return null;
             }
 
@@ -1414,15 +1483,8 @@ class TranscriptController extends Controller
                 'path' => $storagePath,
                 'error' => $e->getMessage(),
             ]);
+
             return null;
         }
     }
 }
-
-
-
-
-
-
-
-

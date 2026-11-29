@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Api\SchoolAdmin;
 
-use App\Http\Controllers\Controller;
 use App\Http\Controllers\Api\Student\ResultsController as StudentResultsController;
+use App\Http\Controllers\Controller;
 use App\Jobs\GenerateSchoolAdminDocumentJob;
-use App\Models\GeneratedDocument;
-use App\Support\GeneratedDocumentData;
-use App\Support\BehaviourSchema;
 use App\Models\AcademicSession;
+use App\Models\GeneratedDocument;
+use App\Models\School;
 use App\Models\Term;
+use App\Support\AssessmentSchema;
+use App\Support\BehaviourSchema;
+use App\Support\ClassicResultComponents;
+use App\Support\GeneratedDocumentData;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\Request;
@@ -55,11 +58,11 @@ class ReportsController extends Controller
         $selectedSession = $requestedSessionId > 0
             ? $sessions->firstWhere('id', $requestedSessionId)
             : null;
-        if (!$selectedSession) {
+        if (! $selectedSession) {
             $selectedSession = $sessions->firstWhere('status', 'current') ?: $sessions->first();
         }
 
-        if (!$selectedSession) {
+        if (! $selectedSession) {
             return response()->json([
                 'data' => [
                     'sessions' => [],
@@ -131,7 +134,7 @@ class ReportsController extends Controller
 
         $schoolId = (int) $request->user()->school_id;
         $session = $this->resolveBroadsheetSession($schoolId, (int) ($payload['academic_session_id'] ?? 0));
-        if (!$session) {
+        if (! $session) {
             return response()->json([
                 'message' => 'No academic session configured for this school.',
             ], 422);
@@ -145,7 +148,7 @@ class ReportsController extends Controller
         }
 
         $level = strtolower((string) ($payload['level'] ?? $levels[0]));
-        if (!in_array($level, $levels, true)) {
+        if (! in_array($level, $levels, true)) {
             $level = $levels[0];
         }
 
@@ -214,7 +217,7 @@ class ReportsController extends Controller
 
         $schoolId = (int) $request->user()->school_id;
         $session = $this->resolveBroadsheetSession($schoolId, (int) ($payload['academic_session_id'] ?? 0));
-        if (!$session) {
+        if (! $session) {
             return response()->json([
                 'message' => 'No academic session configured for this school.',
             ], 422);
@@ -228,7 +231,7 @@ class ReportsController extends Controller
         }
 
         $level = strtolower((string) ($payload['level'] ?? $levels[0]));
-        if (!in_array($level, $levels, true)) {
+        if (! in_array($level, $levels, true)) {
             $level = $levels[0];
         }
 
@@ -283,11 +286,11 @@ class ReportsController extends Controller
             @set_time_limit(120);
             @ini_set('memory_limit', '512M');
 
-            $options = new Options();
+            $options = new Options;
             $options->set('isHtml5ParserEnabled', true);
             $options->set('isRemoteEnabled', true);
-            $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'dompdf';
-            if (!is_dir($dompdfTempDir)) {
+            $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'dompdf';
+            if (! is_dir($dompdfTempDir)) {
                 @mkdir($dompdfTempDir, 0775, true);
             }
             $options->set('tempDir', $dompdfTempDir);
@@ -314,14 +317,14 @@ class ReportsController extends Controller
                 'broadsheet_%s_%s%s%s_%s.pdf',
                 Str::slug($reportScope),
                 Str::slug($level),
-                $selectedDepartment ? ('_' . Str::slug($selectedDepartment)) : '',
-                $selectedClassName ? ('_' . Str::slug($selectedClassName)) : '',
+                $selectedDepartment ? ('_'.Str::slug($selectedDepartment)) : '',
+                $selectedClassName ? ('_'.Str::slug($selectedClassName)) : '',
                 $safeSession
             );
 
             return response($dompdf->output(), 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             ]);
         } catch (Throwable $e) {
             Log::error('Broadsheet PDF generation failed', [
@@ -346,7 +349,7 @@ class ReportsController extends Controller
         $schoolId = (int) $request->user()->school_id;
         [$session, $term, $terms] = $this->resolveCurrentSessionAndSelectedTerm($request, $schoolId);
 
-        if (!$session || !$term) {
+        if (! $session || ! $term) {
             return response()->json([
                 'message' => 'No current academic session/term configured.',
             ], 422);
@@ -366,7 +369,7 @@ class ReportsController extends Controller
         $schoolId = (int) $request->user()->school_id;
         [$session, $term, $terms] = $this->resolveCurrentSessionAndSelectedTerm($request, $schoolId);
 
-        if (!$session || !$term) {
+        if (! $session || ! $term) {
             return response()->json([
                 'message' => 'No current academic session/term configured.',
             ], 422);
@@ -388,7 +391,7 @@ class ReportsController extends Controller
         $schoolId = (int) $request->user()->school_id;
         [$session, $term, $terms] = $this->resolveCurrentSessionAndSelectedTerm($request, $schoolId);
 
-        if (!$session || !$term) {
+        if (! $session || ! $term) {
             return response()->json([
                 'message' => 'No current academic session/term configured.',
             ], 422);
@@ -413,7 +416,7 @@ class ReportsController extends Controller
         $schoolId = (int) $request->user()->school_id;
         [$session, $term, $terms] = $this->resolveCurrentSessionAndSelectedTerm($request, $schoolId);
 
-        if (!$session || !$term) {
+        if (! $session || ! $term) {
             return response()->json([
                 'message' => 'No current academic session/term configured.',
             ], 422);
@@ -433,6 +436,7 @@ class ReportsController extends Controller
             'student_report'
         );
     }
+
     public function requestStudentResultDownloadJob(Request $request)
     {
         $payload = $request->validate([
@@ -448,7 +452,6 @@ class ReportsController extends Controller
             return response()->json(['message' => 'Provide student email or name'], 422);
         }
 
-
         $resultType = strtolower(trim((string) ($payload['result_type'] ?? 'term'))) === 'cumulative'
             ? 'cumulative'
             : 'term';
@@ -458,7 +461,7 @@ class ReportsController extends Controller
                 ->where('academic_session_id', (int) $payload['academic_session_id'])
                 ->first(['id', 'name']);
             $termName = strtolower((string) ($term?->name ?? ''));
-            if (!$term || (!str_contains($termName, 'third') && preg_match('/(^|\D)3(rd)?(\D|$)/', $termName) !== 1)) {
+            if (! $term || (! str_contains($termName, 'third') && preg_match('/(^|\D)3(rd)?(\D|$)/', $termName) !== 1)) {
                 return response()->json(['message' => 'Cumulative result is only available for third term.'], 422);
             }
         }
@@ -476,7 +479,7 @@ class ReportsController extends Controller
                 'term_id' => (int) $payload['term_id'],
                 'result_type' => $resultType,
             ],
-            'file_name' => Str::slug($identifier) . ($resultType === 'cumulative' ? '_cumulative_result.pdf' : '_student_result.pdf'),
+            'file_name' => Str::slug($identifier).($resultType === 'cumulative' ? '_cumulative_result.pdf' : '_student_result.pdf'),
         ]);
 
         GenerateSchoolAdminDocumentJob::dispatch((int) $document->id);
@@ -590,6 +593,7 @@ class ReportsController extends Controller
     public function generateBroadsheetPdfDocumentForJob(int $requestingUserId, int $schoolId, array $payload): array
     {
         $user = $this->resolveSchoolAdminDocumentUser($requestingUserId, $schoolId);
+
         return $this->buildBroadsheetPdfDocument(
             $schoolId,
             (string) ($user->school?->name ?? 'School'),
@@ -601,7 +605,7 @@ class ReportsController extends Controller
     {
         $user = $this->resolveSchoolAdminDocumentUser($requestingUserId, $schoolId);
         [$session, $term, $terms] = $this->resolveCurrentSessionAndSelectedTermFromPayload($schoolId, $payload);
-        if (!$session || !$term) {
+        if (! $session || ! $term) {
             throw new \RuntimeException('No current academic session/term configured.', 422);
         }
 
@@ -621,7 +625,7 @@ class ReportsController extends Controller
     {
         $user = $this->resolveSchoolAdminDocumentUser($requestingUserId, $schoolId);
         [$session, $term, $terms] = $this->resolveCurrentSessionAndSelectedTermFromPayload($schoolId, $payload);
-        if (!$session || !$term) {
+        if (! $session || ! $term) {
             throw new \RuntimeException('No current academic session/term configured.', 422);
         }
 
@@ -642,6 +646,7 @@ class ReportsController extends Controller
     private function resolveCurrentSessionAndSelectedTermFromPayload(int $schoolId, array $payload): array
     {
         $request = new Request($payload);
+
         return $this->resolveCurrentSessionAndSelectedTerm($request, $schoolId);
     }
 
@@ -652,7 +657,7 @@ class ReportsController extends Controller
             ->where('school_id', $schoolId)
             ->first();
 
-        if (!$user || ($user->role ?? null) !== 'school_admin') {
+        if (! $user || ($user->role ?? null) !== 'school_admin') {
             throw new \RuntimeException('School admin user not found for document generation.');
         }
 
@@ -662,7 +667,7 @@ class ReportsController extends Controller
     private function buildBroadsheetPdfDocument(int $schoolId, string $schoolName, array $payload): array
     {
         $session = $this->resolveBroadsheetSession($schoolId, (int) ($payload['academic_session_id'] ?? 0));
-        if (!$session) {
+        if (! $session) {
             throw new \RuntimeException('No academic session configured for this school.', 422);
         }
 
@@ -672,7 +677,7 @@ class ReportsController extends Controller
         }
 
         $level = strtolower((string) ($payload['level'] ?? $levels[0]));
-        if (!in_array($level, $levels, true)) {
+        if (! in_array($level, $levels, true)) {
             $level = $levels[0];
         }
 
@@ -711,11 +716,11 @@ class ReportsController extends Controller
         @set_time_limit(120);
         @ini_set('memory_limit', '512M');
 
-        $options = new Options();
+        $options = new Options;
         $options->set('isHtml5ParserEnabled', true);
         $options->set('isRemoteEnabled', true);
-        $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'dompdf';
-        if (!is_dir($dompdfTempDir)) {
+        $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'dompdf';
+        if (! is_dir($dompdfTempDir)) {
             @mkdir($dompdfTempDir, 0775, true);
         }
         $options->set('tempDir', $dompdfTempDir);
@@ -742,8 +747,8 @@ class ReportsController extends Controller
             'broadsheet_%s_%s%s%s_%s.pdf',
             Str::slug($reportScope),
             Str::slug($level),
-            $selectedDepartment ? ('_' . Str::slug($selectedDepartment)) : '',
-            $selectedClassName ? ('_' . Str::slug($selectedClassName)) : '',
+            $selectedDepartment ? ('_'.Str::slug($selectedDepartment)) : '',
+            $selectedClassName ? ('_'.Str::slug($selectedClassName)) : '',
             $safeSession
         );
 
@@ -758,7 +763,7 @@ class ReportsController extends Controller
         $session = AcademicSession::where('school_id', $schoolId)
             ->where('status', 'current')
             ->first();
-        if (!$session) {
+        if (! $session) {
             return [null, null, collect()];
         }
 
@@ -774,7 +779,7 @@ class ReportsController extends Controller
             $term = $terms->firstWhere('id', $selectedTermId);
         }
 
-        if (!$term) {
+        if (! $term) {
             $term = $terms->firstWhere('is_current', true) ?: $terms->first();
         }
 
@@ -787,8 +792,7 @@ class ReportsController extends Controller
         $terms,
         array $classOptions = [],
         ?int $selectedClassId = null
-    ): array
-    {
+    ): array {
         $selectedClass = collect($classOptions)->first(
             fn ($classOption) => (int) ($classOption['id'] ?? 0) === (int) $selectedClassId
         );
@@ -828,7 +832,7 @@ class ReportsController extends Controller
             ->where('id', $termId)
             ->first(['id', 'academic_session_id']);
 
-        if (!$term) {
+        if (! $term) {
             return collect();
         }
 
@@ -859,7 +863,7 @@ class ReportsController extends Controller
         return $teacherIds
             ->map(function ($teacherId) use ($teachers, $resultSnapshot, $classDutySnapshot) {
                 $teacher = $teachers->get((int) $teacherId);
-                if (!$teacher) {
+                if (! $teacher) {
                     return null;
                 }
 
@@ -890,6 +894,7 @@ class ReportsController extends Controller
             ->values()
             ->map(function (array $row, int $index) {
                 $row['sn'] = $index + 1;
+
                 return $row;
             })
             ->values();
@@ -897,6 +902,7 @@ class ReportsController extends Controller
 
     private function teacherResultSnapshot(int $schoolId, int $sessionId, int $termId): array
     {
+        $school = School::find($schoolId);
         $canUseExclusions = Schema::hasTable('student_subject_exclusions')
             && Schema::hasColumn('student_subject_exclusions', 'student_id')
             && Schema::hasColumn('student_subject_exclusions', 'school_id')
@@ -938,6 +944,7 @@ class ReportsController extends Controller
                 'term_subjects.id as term_subject_id',
                 'term_subjects.teacher_user_id',
                 'classes.name as class_name',
+                'classes.level as class_level',
                 'enrollments.student_id as enrolled_student_id',
                 ...($canUseExclusions
                     ? ['student_subject_exclusions.student_id as excluded_student_id']
@@ -945,6 +952,9 @@ class ReportsController extends Controller
                 'results.id as result_id',
                 'results.ca',
                 'results.exam',
+                ...(Schema::hasColumn('results', 'ca_breakdown') ? ['results.ca_breakdown'] : [DB::raw('NULL as ca_breakdown')]),
+                ...(Schema::hasColumn('results', 'assessment_profile') ? ['results.assessment_profile'] : [DB::raw('NULL as assessment_profile')]),
+                ...(Schema::hasColumn('results', 'classic_components') ? ['results.classic_components'] : [DB::raw('NULL as classic_components')]),
                 'results.created_at as result_created_at',
                 'results.updated_at as result_updated_at',
             ])
@@ -988,19 +998,25 @@ class ReportsController extends Controller
 
             $assignmentStats[$termSubjectId]['eligible']++;
 
-            if (!$this->isResultRecordGraded(
+            if (! $this->isResultRecordGraded(
                 $row->result_id ?? null,
                 $row->ca ?? null,
                 $row->exam ?? null,
                 $row->result_created_at ?? null,
-                $row->result_updated_at ?? null
+                $row->result_updated_at ?? null,
+                $row->classic_components ?? null
             )) {
                 continue;
             }
 
             $assignmentStats[$termSubjectId]['graded']++;
             $gradedCountByTeacher[$teacherId]++;
-            $band = $this->gradeBandFromScore((float) ($row->ca ?? 0) + (float) ($row->exam ?? 0));
+            $fallbackSchema = $this->assessmentSchemaForReportClass(
+                $school,
+                $row->class_level ?? null,
+                $row->class_name ?? null
+            );
+            $band = $this->gradeBandFromScore($this->resultTotalForReport($row, $fallbackSchema));
             $gradeCountsByTeacher[$teacherId][$band] = (int) ($gradeCountsByTeacher[$teacherId][$band] ?? 0) + 1;
         }
 
@@ -1084,7 +1100,7 @@ class ReportsController extends Controller
                     'department_ids' => [],
                 ];
 
-                if (!$existing['full_class']) {
+                if (! $existing['full_class']) {
                     $existing['department_ids'][] = $departmentId;
                     $existing['department_ids'] = array_values(array_unique(array_map('intval', $existing['department_ids'])));
                 }
@@ -1215,8 +1231,8 @@ class ReportsController extends Controller
                     continue;
                 }
 
-                $hasAttendanceSetting = !empty($attendanceSettingLookup[$classId]);
-                $missingAttendance = !$hasAttendanceSetting;
+                $hasAttendanceSetting = ! empty($attendanceSettingLookup[$classId]);
+                $missingAttendance = ! $hasAttendanceSetting;
                 $missingComment = false;
                 $missingBehaviour = false;
 
@@ -1312,16 +1328,16 @@ class ReportsController extends Controller
         $labels = [];
 
         foreach ((array) ($items['result'] ?? []) as $className) {
-            $labels[] = 'Result: ' . $className;
+            $labels[] = 'Result: '.$className;
         }
         foreach ((array) ($items['attendance'] ?? []) as $className) {
-            $labels[] = 'Attendance: ' . $className;
+            $labels[] = 'Attendance: '.$className;
         }
         foreach ((array) ($items['comment'] ?? []) as $className) {
-            $labels[] = 'Comment: ' . $className;
+            $labels[] = 'Comment: '.$className;
         }
         foreach ((array) ($items['behaviour'] ?? []) as $className) {
-            $labels[] = 'Behaviour: ' . $className;
+            $labels[] = 'Behaviour: '.$className;
         }
 
         return empty($labels) ? 'Completed' : implode(', ', $labels);
@@ -1329,21 +1345,29 @@ class ReportsController extends Controller
 
     private function studentRows(int $schoolId, int $termId, ?int $classId = null)
     {
+        $school = School::find($schoolId);
         $query = DB::table('results')
             ->join('term_subjects', 'term_subjects.id', '=', 'results.term_subject_id')
+            ->join('classes', 'classes.id', '=', 'term_subjects.class_id')
             ->join('students', 'students.id', '=', 'results.student_id')
             ->join('users', 'users.id', '=', 'students.user_id')
             ->where('results.school_id', $schoolId)
             ->where('term_subjects.school_id', $schoolId)
+            ->where('classes.school_id', $schoolId)
             ->where('students.school_id', $schoolId)
             ->where('term_subjects.term_id', $termId)
             ->select([
                 'students.id as student_id',
                 'users.name as student_name',
                 'users.email as student_email',
+                'classes.name as class_name',
+                'classes.level as class_level',
                 'results.id as result_id',
                 'results.ca',
                 'results.exam',
+                ...(Schema::hasColumn('results', 'ca_breakdown') ? ['results.ca_breakdown'] : [DB::raw('NULL as ca_breakdown')]),
+                ...(Schema::hasColumn('results', 'assessment_profile') ? ['results.assessment_profile'] : [DB::raw('NULL as assessment_profile')]),
+                ...(Schema::hasColumn('results', 'classic_components') ? ['results.classic_components'] : [DB::raw('NULL as classic_components')]),
                 'results.created_at as result_created_at',
                 'results.updated_at as result_updated_at',
             ]);
@@ -1396,7 +1420,7 @@ class ReportsController extends Controller
                     ];
 
                     return collect($pairs)
-                        ->map(fn ($value, $label) => $label . ':' . $value)
+                        ->map(fn ($value, $label) => $label.':'.$value)
                         ->implode(', ');
                 })
                 ->all()
@@ -1404,25 +1428,31 @@ class ReportsController extends Controller
 
         $rows = $rawRows
             ->groupBy(fn ($row) => (int) $row->student_id)
-            ->map(function ($rows) use ($commentMap, $behaviourMap) {
+            ->map(function ($rows) use ($commentMap, $behaviourMap, $school) {
                 $first = $rows->first();
                 $studentId = (int) ($first->student_id ?? 0);
                 $gradeCounts = ['A' => 0, 'B' => 0, 'C' => 0, 'D' => 0, 'E' => 0, 'F' => 0];
                 $gradedCount = 0;
 
                 foreach ($rows as $row) {
-                    if (!$this->isResultRecordGraded(
+                    if (! $this->isResultRecordGraded(
                         $row->result_id ?? null,
                         $row->ca ?? null,
                         $row->exam ?? null,
                         $row->result_created_at ?? null,
-                        $row->result_updated_at ?? null
+                        $row->result_updated_at ?? null,
+                        $row->classic_components ?? null
                     )) {
                         continue;
                     }
 
                     $gradedCount++;
-                    $band = $this->gradeBandFromScore((float) ($row->ca ?? 0) + (float) ($row->exam ?? 0));
+                    $fallbackSchema = $this->assessmentSchemaForReportClass(
+                        $school,
+                        $row->class_level ?? null,
+                        $row->class_name ?? null
+                    );
+                    $band = $this->gradeBandFromScore($this->resultTotalForReport($row, $fallbackSchema));
                     $gradeCounts[$band] = (int) ($gradeCounts[$band] ?? 0) + 1;
                 }
 
@@ -1447,6 +1477,7 @@ class ReportsController extends Controller
             if ($aCount !== $bCount) {
                 return $bCount <=> $aCount;
             }
+
             return strcasecmp((string) $a['name'], (string) $b['name']);
         });
 
@@ -1457,6 +1488,7 @@ class ReportsController extends Controller
 
         return collect($rows)->values();
     }
+
     private function sessionReportClassOptions(int $schoolId, int $sessionId): array
     {
         return DB::table('classes')
@@ -1467,14 +1499,13 @@ class ReportsController extends Controller
                 return [
                     'id' => (int) $row->id,
                     'name' => (string) $row->name,
-                    'level' => strtolower((string) ($row->level ?? '')) ,
+                    'level' => strtolower((string) ($row->level ?? '')),
                 ];
             })
             ->sortBy(fn ($item) => $this->classOrderIndex((string) ($item['name'] ?? '')))
             ->values()
             ->all();
     }
-
 
     private function resolveBroadsheetSession(int $schoolId, int $requestedSessionId): ?AcademicSession
     {
@@ -1525,11 +1556,11 @@ class ReportsController extends Controller
                 ->all();
         }
 
-        if (!empty($fromLevelDepartments)) {
+        if (! empty($fromLevelDepartments)) {
             return $fromLevelDepartments;
         }
 
-        if (!Schema::hasTable('class_departments')) {
+        if (! Schema::hasTable('class_departments')) {
             return [];
         }
 
@@ -1621,8 +1652,7 @@ class ReportsController extends Controller
         ?string $departmentName = null,
         ?int $classId = null,
         string $reportScope = 'annual'
-    ): array
-    {
+    ): array {
         $classesQuery = DB::table('classes')
             ->where('school_id', $schoolId)
             ->where('academic_session_id', $sessionId)
@@ -1653,6 +1683,15 @@ class ReportsController extends Controller
 
         $classIds = $classList->pluck('id')->all();
         $classNameById = $classList->pluck('name', 'id')->all();
+        $school = School::find($schoolId);
+        $assessmentSchemaByClassId = [];
+        foreach ($classList as $class) {
+            $assessmentSchemaByClassId[(int) $class['id']] = $this->assessmentSchemaForReportClass(
+                $school,
+                (string) ($class['level'] ?? ''),
+                (string) ($class['name'] ?? '')
+            );
+        }
         $classOrderById = [];
         foreach ($classList as $index => $item) {
             $classOrderById[(int) $item['id']] = $index;
@@ -1732,7 +1771,7 @@ class ReportsController extends Controller
                 'subject_id' => $subjectId,
             ];
 
-            if (!isset($classSubjectSet[$classId])) {
+            if (! isset($classSubjectSet[$classId])) {
                 $classSubjectSet[$classId] = [];
             }
             $classSubjectSet[$classId][$subjectId] = true;
@@ -1744,6 +1783,7 @@ class ReportsController extends Controller
                 $sample = $rows->first();
                 $code = (string) ($sample->subject_code ?? '');
                 $name = (string) ($sample->subject_name ?? '');
+
                 return [
                     'id' => (int) $subjectId,
                     'name' => $name,
@@ -1771,6 +1811,9 @@ class ReportsController extends Controller
                 'results.term_subject_id',
                 'results.ca',
                 'results.exam',
+                ...(Schema::hasColumn('results', 'ca_breakdown') ? ['results.ca_breakdown'] : [DB::raw('NULL as ca_breakdown')]),
+                ...(Schema::hasColumn('results', 'assessment_profile') ? ['results.assessment_profile'] : [DB::raw('NULL as assessment_profile')]),
+                ...(Schema::hasColumn('results', 'classic_components') ? ['results.classic_components'] : [DB::raw('NULL as classic_components')]),
                 'results.created_at as result_created_at',
                 'results.updated_at as result_updated_at',
             ]);
@@ -1798,11 +1841,11 @@ class ReportsController extends Controller
         $studentMeta = [];
         foreach ($studentsFromClassStudents as $row) {
             $studentId = (int) $row->student_id;
-            if ($departmentStudentIdSet !== null && !isset($departmentStudentIdSet[$studentId])) {
+            if ($departmentStudentIdSet !== null && ! isset($departmentStudentIdSet[$studentId])) {
                 continue;
             }
             $classStudentId = (int) $row->class_student_id;
-            if (!isset($studentMeta[$studentId]) || $classStudentId > $studentMeta[$studentId]['class_student_id']) {
+            if (! isset($studentMeta[$studentId]) || $classStudentId > $studentMeta[$studentId]['class_student_id']) {
                 $studentMeta[$studentId] = [
                     'class_student_id' => $classStudentId,
                     'class_id' => (int) $row->class_id,
@@ -1831,7 +1874,7 @@ class ReportsController extends Controller
 
             foreach ($studentsFromResults as $row) {
                 $studentId = (int) $row->student_id;
-                if ($departmentStudentIdSet !== null && !isset($departmentStudentIdSet[$studentId])) {
+                if ($departmentStudentIdSet !== null && ! isset($departmentStudentIdSet[$studentId])) {
                     continue;
                 }
                 $studentMeta[$studentId] = [
@@ -1845,12 +1888,13 @@ class ReportsController extends Controller
 
         $scoreBuckets = [];
         foreach ($resultRows as $resultRow) {
-            if (!$this->isResultRecordGraded(
+            if (! $this->isResultRecordGraded(
                 $resultRow->result_id ?? null,
                 $resultRow->ca ?? null,
                 $resultRow->exam ?? null,
                 $resultRow->result_created_at ?? null,
-                $resultRow->result_updated_at ?? null
+                $resultRow->result_updated_at ?? null,
+                $resultRow->classic_components ?? null
             )) {
                 continue;
             }
@@ -1858,17 +1902,18 @@ class ReportsController extends Controller
             $termSubjectId = (int) $resultRow->term_subject_id;
             $studentId = (int) $resultRow->student_id;
             $meta = $termSubjectMetaById[$termSubjectId] ?? null;
-            if (!$meta) {
+            if (! $meta) {
                 continue;
             }
 
             $subjectId = (int) $meta['subject_id'];
-            $score = (float) $resultRow->ca + (float) $resultRow->exam;
+            $fallbackSchema = $assessmentSchemaByClassId[(int) $meta['class_id']] ?? AssessmentSchema::default();
+            $score = $this->resultTotalForReport($resultRow, $fallbackSchema);
 
-            if (!isset($scoreBuckets[$studentId])) {
+            if (! isset($scoreBuckets[$studentId])) {
                 $scoreBuckets[$studentId] = [];
             }
-            if (!isset($scoreBuckets[$studentId][$subjectId])) {
+            if (! isset($scoreBuckets[$studentId][$subjectId])) {
                 $scoreBuckets[$studentId][$subjectId] = ['sum' => 0, 'count' => 0];
             }
             $scoreBuckets[$studentId][$subjectId]['sum'] += $score;
@@ -1885,14 +1930,16 @@ class ReportsController extends Controller
 
             foreach ($subjectIds as $subjectId) {
                 $key = $subjectKeyById[$subjectId];
-                if (!isset($offeredSubjects[$subjectId])) {
+                if (! isset($offeredSubjects[$subjectId])) {
                     $subjectScores[$key] = null;
+
                     continue;
                 }
 
                 $bucket = $scoreBuckets[$studentId][$subjectId] ?? null;
-                if (!$bucket || (int) $bucket['count'] <= 0) {
+                if (! $bucket || (int) $bucket['count'] <= 0) {
                     $subjectScores[$key] = null;
+
                     continue;
                 }
 
@@ -1922,6 +1969,7 @@ class ReportsController extends Controller
             if ($classCmp !== 0) {
                 return $classCmp;
             }
+
             return strcasecmp((string) $a['name'], (string) $b['name']);
         });
 
@@ -1939,6 +1987,7 @@ class ReportsController extends Controller
             if ((float) $a['average'] === (float) $b['average']) {
                 return strcasecmp((string) $a['name'], (string) $b['name']);
             }
+
             return ((float) $b['average']) <=> ((float) $a['average']);
         });
 
@@ -1963,6 +2012,7 @@ class ReportsController extends Controller
             if ($row['average'] === null) {
                 $row['position'] = null;
                 $row['position_label'] = '-';
+
                 continue;
             }
             $position = (int) ($positionByStudent[(int) $row['student_id']] ?? 0);
@@ -2045,14 +2095,15 @@ class ReportsController extends Controller
                     return true;
                 }
             }
+
             return false;
         });
 
-        if (!$matchedTerm) {
+        if (! $matchedTerm) {
             $matchedTerm = $terms->values()->get($scopeIndexMap[$normalizedScope] ?? 0);
         }
 
-        if (!$matchedTerm) {
+        if (! $matchedTerm) {
             return [
                 'term_ids' => [],
                 'selected_term_name' => $this->broadsheetReportScopeLabel($normalizedScope),
@@ -2065,12 +2116,36 @@ class ReportsController extends Controller
         ];
     }
 
+    private function assessmentSchemaForReportClass(?School $school, ?string $level, ?string $className): array
+    {
+        return AssessmentSchema::schemaForTemplateClass(
+            $school?->assessment_schema,
+            $level,
+            $className,
+            $school?->result_template_config,
+            $school?->class_templates
+        );
+    }
+
+    private function resultTotalForReport(object $result, array $fallbackSchema): float
+    {
+        return AssessmentSchema::totalForResult(
+            $result->ca_breakdown ?? null,
+            $result->ca ?? 0,
+            $result->exam ?? 0,
+            $result->classic_components ?? null,
+            $result->assessment_profile ?? null,
+            $fallbackSchema
+        );
+    }
+
     private function isResultRecordGraded(
         $resultId,
         $ca,
         $exam,
         $createdAt,
-        $updatedAt
+        $updatedAt,
+        $classicComponents = null
     ): bool {
         if (empty($resultId)) {
             return false;
@@ -2078,7 +2153,7 @@ class ReportsController extends Controller
 
         $caScore = (float) ($ca ?? 0);
         $examScore = (float) ($exam ?? 0);
-        if (($caScore + $examScore) > 0) {
+        if (($caScore + $examScore) > 0 || ClassicResultComponents::hasEnteredScores($classicComponents)) {
             return true;
         }
 
@@ -2156,7 +2231,7 @@ class ReportsController extends Controller
 
         $words = preg_split('/\s+/', $normalized) ?: [];
         $isLongMultiWord = count($words) >= 2 && mb_strlen($normalized) > 19;
-        if (!$isLongMultiWord) {
+        if (! $isLongMultiWord) {
             return strtoupper($normalized);
         }
 
@@ -2165,6 +2240,7 @@ class ReportsController extends Controller
             if ($token === '') {
                 return '';
             }
+
             return mb_strlen($token) > 3 ? mb_substr($token, 0, 3) : $token;
         }, $words);
 
@@ -2184,16 +2260,17 @@ class ReportsController extends Controller
 
         $mod100 = $position % 100;
         if ($mod100 >= 11 && $mod100 <= 13) {
-            return $position . 'th';
+            return $position.'th';
         }
 
         return match ($position % 10) {
-            1 => $position . 'st',
-            2 => $position . 'nd',
-            3 => $position . 'rd',
-            default => $position . 'th',
+            1 => $position.'st',
+            2 => $position.'nd',
+            3 => $position.'rd',
+            default => $position.'th',
         };
     }
+
     private function buildFlatReportPdfDocument(string $title, string $schoolName, array $context, $rows, string $prefix): array
     {
         @set_time_limit(120);
@@ -2206,11 +2283,11 @@ class ReportsController extends Controller
             'rows' => $rows,
         ])->render();
 
-        $options = new Options();
+        $options = new Options;
         $options->set('isHtml5ParserEnabled', true);
         $options->set('isRemoteEnabled', true);
-        $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'dompdf';
-        if (!is_dir($dompdfTempDir)) {
+        $dompdfTempDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'dompdf';
+        if (! is_dir($dompdfTempDir)) {
             @mkdir($dompdfTempDir, 0775, true);
         }
         $options->set('tempDir', $dompdfTempDir);
@@ -2245,7 +2322,7 @@ class ReportsController extends Controller
 
             return response($generated['pdf_output'], 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="' . $generated['file_name'] . '"',
+                'Content-Disposition' => 'attachment; filename="'.$generated['file_name'].'"',
             ]);
         } catch (Throwable $e) {
             Log::error('School admin report PDF generation failed', [
@@ -2259,11 +2336,4 @@ class ReportsController extends Controller
             ], 500);
         }
     }
-
-
 }
-
-
-
-
-

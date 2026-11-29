@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Support\AssessmentSchema;
 use App\Support\ClassicResultComponents;
 use App\Support\ResultPdfTemplate;
 use PHPUnit\Framework\TestCase;
@@ -64,5 +65,42 @@ class ClassicResultComponentsTest extends TestCase
         $this->assertSame('Neatness', $normalized['psychomotor_labels'][0]);
         $this->assertSame('Reading Quiz', $normalized['quiz_label']);
         $this->assertSame('Note Taking', $normalized['note_copying_label']);
+    }
+
+    public function test_result_total_uses_the_saved_classic_profile_and_components(): void
+    {
+        $total = AssessmentSchema::totalForResult(
+            [20, 20, 0, 0, 0],
+            40,
+            40,
+            ['psychomotor' => [2, 2, 2, 2, 2], 'quiz' => 5, 'note_copying' => 5, '_initialized' => true],
+            [
+                'layout' => 'classic',
+                'ca_maxes' => [20, 20, 0, 0, 0],
+                'exam_max' => 40,
+                'psychomotor_maxes' => [2, 2, 2, 2, 2],
+                'quiz_max' => 5,
+                'note_copying_max' => 5,
+            ],
+            ['layout' => 'compact', 'ca_maxes' => [30, 0, 0, 0, 0], 'exam_max' => 70]
+        );
+
+        $this->assertSame(100.0, $total);
+    }
+
+    public function test_saved_components_are_recognized_as_entered_scores(): void
+    {
+        $this->assertTrue(ClassicResultComponents::hasEnteredScores([
+            'psychomotor' => [0, 0, 0, 0, 0],
+            'quiz' => 0,
+            'note_copying' => 0,
+            '_initialized' => true,
+        ]));
+
+        $this->assertFalse(ClassicResultComponents::hasEnteredScores([
+            'psychomotor' => [0, 0, 0, 0, 0],
+            'quiz' => 0,
+            'note_copying' => 0,
+        ]));
     }
 }
