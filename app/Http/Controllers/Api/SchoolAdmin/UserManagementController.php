@@ -37,7 +37,7 @@ class UserManagementController extends Controller
     {
         $schoolId = (int) $request->user()->school_id;
         $payload = $request->validate([
-            'status' => ['nullable', Rule::in(['active', 'inactive', 'graduated', 'pending_fees'])],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'graduated', 'pending_fees'])],
             'role' => ['nullable', Rule::in(['student', 'staff'])],
             'level' => ['nullable', 'string', 'max:60'],
             'class' => ['nullable', 'string', 'max:120'],
@@ -145,7 +145,7 @@ class UserManagementController extends Controller
     {
         $schoolId = (int) $request->user()->school_id;
         $payload = $request->validate([
-            'status' => ['nullable', Rule::in(['active', 'inactive', 'graduated', 'pending_fees'])],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'graduated', 'pending_fees'])],
             'role' => ['nullable', Rule::in(['student', 'staff'])],
             'level' => ['nullable', 'string', 'max:60'],
             'class' => ['nullable', 'string', 'max:120'],
@@ -452,6 +452,20 @@ class UserManagementController extends Controller
             return response()->json(['message' => 'Only student/staff can be edited here'], 422);
         }
 
+        if ($user->role === 'student' && Schema::hasColumn('students', 'status')) {
+            $isGraduated = Student::query()
+                ->where('school_id', (int) $user->school_id)
+                ->where('user_id', (int) $user->id)
+                ->where('status', 'graduated')
+                ->exists();
+
+            if ($isGraduated) {
+                return response()->json([
+                    'message' => 'Graduated students cannot be reassigned through Edit. Use Promotion > Restore students graduated by mistake so their account and class records are restored together.',
+                ], 422);
+            }
+        }
+
         $student = null;
         $staff = null;
         $guardian = null;
@@ -511,6 +525,20 @@ class UserManagementController extends Controller
 
         if (!in_array($user->role, ['student', 'staff'], true)) {
             return response()->json(['message' => 'Only student/staff can be edited here'], 422);
+        }
+
+        if ($user->role === 'student' && Schema::hasColumn('students', 'status')) {
+            $isGraduated = Student::query()
+                ->where('school_id', (int) $user->school_id)
+                ->where('user_id', (int) $user->id)
+                ->where('status', 'graduated')
+                ->exists();
+
+            if ($isGraduated) {
+                return response()->json([
+                    'message' => 'Graduated students cannot be reassigned through Edit. Use Promotion > Restore students graduated by mistake so their account and class records are restored together.',
+                ], 422);
+            }
         }
 
         $emailRule = $user->role === 'staff'
@@ -1205,8 +1233,8 @@ class UserManagementController extends Controller
     {
         $counts = [];
         $statuses = $role === 'staff'
-            ? ['active', 'inactive']
-            : ['active', 'inactive', 'pending_fees', 'graduated'];
+            ? ['all', 'active', 'inactive']
+            : ['all', 'active', 'inactive', 'pending_fees', 'graduated'];
 
         foreach ($statuses as $status) {
             $query = User::query()
@@ -1225,6 +1253,10 @@ class UserManagementController extends Controller
     }
     private function applyUserStatusFilter($query, string $status, bool $isActive): void
     {
+        if ($status === 'all') {
+            return;
+        }
+
         $hasStudentStatus = Schema::hasColumn('students', 'status');
         $hasExitReason = Schema::hasColumn('students', 'exit_reason');
 

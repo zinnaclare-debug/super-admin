@@ -43,6 +43,7 @@ export default function ActiveUsers({ status = "active" }) {
   const [searchParams] = useSearchParams();
   const requestedUserId = Math.max(0, Number(searchParams.get("user_id")) || 0);
   const missingField = String(searchParams.get("missing_field") || "");
+  const isAll = status === "all";
   const isGraduated = status === "graduated";
   const isPendingFees = status === "pending_fees";
   const storageKey = filterStorageKey(role, status);
@@ -292,7 +293,7 @@ export default function ActiveUsers({ status = "active" }) {
     <div style={{ width: "100%", maxWidth: "100%", minWidth: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <h4 style={{ margin: 0 }}>
-          {isGraduated ? "Graduated Students" : isPendingFees ? "Students With Pending Fees" : `Active ${role === "staff" ? "Staff" : "Students"}`}
+          {isAll ? `All ${role === "staff" ? "Staff" : "Students"}` : isGraduated ? "Graduated Students" : isPendingFees ? "Students With Pending Fees" : `Active ${role === "staff" ? "Staff" : "Students"}`}
         </h4>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 560px", width: "100%" }}>
@@ -312,7 +313,7 @@ export default function ActiveUsers({ status = "active" }) {
         </div>
       </div>
 
-      <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>        {role === "student" && !isGraduated && !isPendingFees ? (
+      <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>        {role === "student" && status === "active" ? (
           <button onClick={bulkDisableStudents} disabled={selectedIds.size === 0} style={{ background: "#dc2626", border: "1px solid #b91c1c", color: "#fff" }}>
             Disable Selected ({selectedIds.size})
           </button>
@@ -368,6 +369,7 @@ export default function ActiveUsers({ status = "active" }) {
                   const levels = Array.isArray(u.levels) && u.levels.length > 0 ? u.levels : (u.education_level ? [u.education_level] : []);
                   const classes = Array.isArray(u.classes) && u.classes.length > 0 ? u.classes : (u.class_name ? [u.class_name] : []);
                   const departments = Array.isArray(u.departments) && u.departments.length > 0 ? u.departments : (u.department_name ? [u.department_name] : []);
+                  const isGraduatedStudent = u.role === "student" && u.status === "graduated";
 
                   return (
                     <Fragment key={u.id}>
@@ -385,12 +387,18 @@ export default function ActiveUsers({ status = "active" }) {
                         <td><strong>{u.status || status}</strong></td>
                         <td>
                           <button onClick={() => setSelectedUserId((current) => (current === u.id ? null : u.id))}>More</button>
-                          <button
-                            style={{ marginLeft: 8 }}
-                            onClick={() => navigate(`/school/admin/register?editUserId=${u.id}&role=${u.role}&returnTo=${encodeURIComponent(`/school/admin/users/${role}/${status}`)}`)}
-                          >
-                            Edit
-                          </button>
+                          {isGraduatedStudent ? (
+                            <button style={{ marginLeft: 8 }} onClick={() => navigate("/school/admin/promotion")}>
+                              Restore in Promotion
+                            </button>
+                          ) : (
+                            <button
+                              style={{ marginLeft: 8 }}
+                              onClick={() => navigate(`/school/admin/register?editUserId=${u.id}&role=${u.role}&returnTo=${encodeURIComponent(`/school/admin/users/${role}/${status}`)}`)}
+                            >
+                              Edit
+                            </button>
+                          )}
                           <button
                             style={{ marginLeft: 8, background: "#dc2626", border: "1px solid #b91c1c", color: "#fff" }}
                             onClick={() => removeUser(u)}
@@ -398,7 +406,7 @@ export default function ActiveUsers({ status = "active" }) {
                           >
                             {deletingId === u.id ? "Deleting..." : "Delete"}
                           </button>
-                          {role === "student" && !isGraduated ? (
+                          {role === "student" && !isGraduatedStudent ? (
                             <button style={{ marginLeft: 8 }} onClick={() => navigate(`/school/admin/students/${u.id}/set-payment`)}>
                               Set Payment
                             </button>

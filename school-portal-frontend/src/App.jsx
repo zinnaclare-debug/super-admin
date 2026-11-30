@@ -191,6 +191,7 @@ function App() {
         <Route path="admin/users" element={<UsersHome />}>
           <Route path="login-details" element={<LoginDetails />} />
           <Route path=":role" element={<UsersRoleHome />}>
+            <Route path="all" element={<ActiveUsers status="all" />} />
             <Route path="active" element={<ActiveUsers />} />
             <Route path="inactive" element={<InactiveUsers />} />
             <Route path="pending-fees" element={<ActiveUsers status="pending_fees" />} />

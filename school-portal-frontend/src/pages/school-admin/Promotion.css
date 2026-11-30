@@ -136,6 +136,31 @@
   background: #ffedd5;
 }
 
+.promo-graduated-recovery-card {
+  border-color: #fecaca;
+  background: linear-gradient(135deg, #fff7f7 0%, #ffffff 58%, #fff1f2 100%);
+}
+
+.promo-graduated-recovery-card .payx-pill {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.promo-recovery-card.promo-graduated-recovery-card h3,
+.promo-graduated-recovery-card .promo-recovery-controls label {
+  color: #7f1d1d;
+}
+
+.promo-graduated-recovery-card .promo-recovery-controls select {
+  border-color: #fca5a5;
+}
+
+.promo-graduated-recovery-card .promo-recovery-warning {
+  color: #991b1b;
+  background: rgba(254, 226, 226, 0.72);
+  border-left-color: #dc2626;
+}
+
 .promo-recovery-card h3 {
   margin: 9px 0 0;
   color: #7c2d12;

@@ -35,6 +35,11 @@ export default function Promotion() {
   const [restoreTargetClassId, setRestoreTargetClassId] = useState("");
   const [selectedRestoreStudentIds, setSelectedRestoreStudentIds] = useState([]);
   const [restoringStudents, setRestoringStudents] = useState(false);
+  const [graduatedStudents, setGraduatedStudents] = useState([]);
+  const [loadingGraduatedStudents, setLoadingGraduatedStudents] = useState(true);
+  const [graduatedRestoreTargetClassId, setGraduatedRestoreTargetClassId] = useState("");
+  const [selectedGraduatedStudentIds, setSelectedGraduatedStudentIds] = useState([]);
+  const [restoringGraduatedStudents, setRestoringGraduatedStudents] = useState(false);
   const schoolName = useMemo(() => {
     const u = getStoredUser();
     return u?.school?.name || u?.school_name || "School";
@@ -59,6 +64,8 @@ export default function Promotion() {
   );
   const restoreDestination = currentSessionClasses.find((classRow) => Number(classRow.id) === Number(restoreTargetClassId)) || null;
   const allRestoreStudentsSelected = students.length > 0 && selectedRestoreStudentIds.length === students.length;
+  const graduatedRestoreDestination = currentSessionClasses.find((classRow) => Number(classRow.id) === Number(graduatedRestoreTargetClassId)) || null;
+  const allGraduatedStudentsSelected = graduatedStudents.length > 0 && selectedGraduatedStudentIds.length === graduatedStudents.length;
   const loadClasses = async () => {
     setLoadingLevels(true);
     try {
@@ -100,6 +107,19 @@ export default function Promotion() {
       setNextClass(null);
     } finally {
       setLoadingStudents(false);
+    }
+  };
+
+  const loadGraduatedStudents = async () => {
+    setLoadingGraduatedStudents(true);
+    try {
+      const res = await api.get("/api/school-admin/promotion/graduated-students");
+      setGraduatedStudents(res.data?.data?.students || []);
+    } catch (error) {
+      alert(error?.response?.data?.message || "Failed to load graduated students for recovery.");
+      setGraduatedStudents([]);
+    } finally {
+      setLoadingGraduatedStudents(false);
     }
   };
 
@@ -228,8 +248,40 @@ export default function Promotion() {
       setRestoringStudents(false);
     }
   };
+
+  const toggleGraduatedStudentSelection = (studentId) => {
+    setSelectedGraduatedStudentIds((previous) => (
+      previous.includes(studentId) ? previous.filter((id) => id !== studentId) : [...previous, studentId]
+    ));
+  };
+
+  const toggleSelectAllGraduatedStudents = () => {
+    setSelectedGraduatedStudentIds(allGraduatedStudentsSelected ? [] : graduatedStudents.map((row) => row.student_id));
+  };
+
+  const restoreGraduatedStudents = async () => {
+    if (!graduatedRestoreDestination || selectedGraduatedStudentIds.length === 0) return;
+    const warning = `Restore ${selectedGraduatedStudentIds.length} selected student(s) from Graduated to ${graduatedRestoreDestination.name}? This reactivates their accounts and restores them only to the selected current-session class. Their past results remain unchanged. Do not use this for genuine graduates.`;
+    if (!window.confirm(warning)) return;
+
+    setRestoringGraduatedStudents(true);
+    try {
+      const response = await api.post("/api/school-admin/promotion/graduated-students/restore", {
+        target_class_id: graduatedRestoreDestination.id,
+        student_ids: selectedGraduatedStudentIds,
+      });
+      alert(response.data?.message || "Selected students were restored successfully.");
+      setSelectedGraduatedStudentIds([]);
+      await Promise.all([loadGraduatedStudents(), loadClasses()]);
+    } catch (error) {
+      alert(error?.response?.data?.message || "Unable to restore the selected graduated students.");
+    } finally {
+      setRestoringGraduatedStudents(false);
+    }
+  };
   useEffect(() => {
     loadClasses();
+    loadGraduatedStudents();
   }, []);
 
   return (
@@ -450,6 +502,44 @@ export default function Promotion() {
             </div>
           </section>
         ) : null}
+        <section className="payx-card promo-recovery-card promo-graduated-recovery-card">
+          <div className="promo-selected-head">
+            <div>
+              <span className="payx-pill">Graduation Recovery</span>
+              <h3>Restore only students graduated by mistake</h3>
+              <p className="promo-selected-text">Use this only when a student was wrongly moved to Graduated during session promotion. Choose their correct current-session class, then tick only the affected students. Their past results and genuine graduates are not changed.</p>
+            </div>
+            <button className="payx-btn" type="button" onClick={restoreGraduatedStudents} disabled={!graduatedRestoreDestination || selectedGraduatedStudentIds.length === 0 || restoringGraduatedStudents} style={{ background: "#b91c1c", borderColor: "#991b1b" }}>
+              {restoringGraduatedStudents ? "Restoring..." : `Restore ${selectedGraduatedStudentIds.length || ""} Student${selectedGraduatedStudentIds.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
+          <div className="promo-recovery-controls">
+            <label htmlFor="graduated-restore-target-class">Restore selected students to</label>
+            <select id="graduated-restore-target-class" value={graduatedRestoreTargetClassId} onChange={(event) => setGraduatedRestoreTargetClassId(event.target.value)} disabled={restoringGraduatedStudents || loadingGraduatedStudents}>
+              <option value="">Choose the correct current class</option>
+              {currentSessionClasses.map((classRow) => (
+                <option key={classRow.id} value={classRow.id}>{classRow.name} ({classRow.levelLabel})</option>
+              ))}
+            </select>
+          </div>
+          <p className="promo-recovery-warning">This action reactivates the selected accounts and fixes their current class membership together. It stops if any selected student already has current-session marks in another class, so no result history is silently moved or deleted.</p>
+          <div className="payx-table-wrap">
+            <table className="payx-table">
+              <thead><tr>
+                <th style={{ width: 60 }}><input type="checkbox" checked={allGraduatedStudentsSelected} onChange={toggleSelectAllGraduatedStudents} disabled={graduatedStudents.length === 0 || loadingGraduatedStudents || restoringGraduatedStudents} aria-label="Select all graduated students for recovery" /></th>
+                <th style={{ width: 70 }}>S/N</th><th>Name</th><th>Last Class</th><th>Graduation Session</th>
+              </tr></thead>
+              <tbody>
+                {loadingGraduatedStudents ? <tr><td colSpan="5">Loading graduated students...</td></tr> : null}
+                {!loadingGraduatedStudents && graduatedStudents.map((row) => <tr key={`graduated-restore-${row.student_id}`}>
+                  <td><input type="checkbox" checked={selectedGraduatedStudentIds.includes(row.student_id)} onChange={() => toggleGraduatedStudentSelection(row.student_id)} disabled={restoringGraduatedStudents} aria-label={`Select ${row.name} for graduation recovery`} /></td>
+                  <td>{row.sn}</td><td>{row.name}</td><td>{row.last_class?.name || row.education_level || "-"}</td><td>{row.graduation_session || "-"}</td>
+                </tr>)}
+                {!loadingGraduatedStudents && graduatedStudents.length === 0 ? <tr><td colSpan="5">No students are currently marked as graduated.</td></tr> : null}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </section>
     </div>
   );

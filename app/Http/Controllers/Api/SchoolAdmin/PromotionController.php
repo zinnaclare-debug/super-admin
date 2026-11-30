@@ -10,6 +10,7 @@ use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Term;
+use App\Models\User;
 use App\Support\ClassTemplateSchema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +60,337 @@ class PromotionController extends Controller
                     'name' => $term->name,
                 ],
                 'levels' => $levels,
+            ],
+        ]);
+    }
+
+    // GET /api/school-admin/promotion/graduated-students
+    // Lists only students who are still marked as graduated so an accidental
+    // graduation can be repaired without changing valid historical records.
+    public function graduatedStudents(Request $request)
+    {
+        if (!Schema::hasColumn('students', 'status')) {
+            return response()->json([
+                'message' => 'Graduation recovery is not available until the latest database migrations have been run.',
+            ], 503);
+        }
+
+        $schoolId = (int) $request->user()->school_id;
+        [$session, $term] = $this->resolveCurrentSessionAndTerm($schoolId);
+        if (!$session || !$term) {
+            return response()->json([
+                'message' => 'Set a current academic session and term before restoring a student from graduation.',
+            ], 422);
+        }
+
+        $rows = Student::query()
+            ->join('users', 'users.id', '=', 'students.user_id')
+            ->leftJoin('academic_sessions as graduation_sessions', 'graduation_sessions.id', '=', 'students.graduation_session_id')
+            ->where('students.school_id', $schoolId)
+            ->where('students.status', 'graduated')
+            ->orderBy('users.name')
+            ->get([
+                'students.id as student_id',
+                'students.user_id',
+                'students.education_level',
+                'students.graduated_at',
+                'students.graduation_session_id',
+                'users.name',
+                'users.email',
+                'graduation_sessions.session_name as graduation_session_name',
+                'graduation_sessions.academic_year as graduation_academic_year',
+            ]);
+
+        $studentIds = $rows->pluck('student_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        $graduationClassesByStudentId = [];
+        if (!empty($studentIds)) {
+            $graduationClassesByStudentId = DB::table('class_students as cs')
+                ->join('students as s', 's.id', '=', 'cs.student_id')
+                ->join('classes as c', 'c.id', '=', 'cs.class_id')
+                ->where('cs.school_id', $schoolId)
+                ->whereIn('cs.student_id', $studentIds)
+                ->whereColumn('cs.academic_session_id', 's.graduation_session_id')
+                ->orderByDesc('cs.id')
+                ->get([
+                    'cs.student_id',
+                    'c.id as class_id',
+                    'c.name as class_name',
+                    'c.level as class_level',
+                ])
+                ->unique('student_id')
+                ->keyBy('student_id')
+                ->all();
+        }
+
+        return response()->json([
+            'data' => [
+                'students' => $rows->values()->map(function ($row, int $index) use ($graduationClassesByStudentId) {
+                    $lastClass = $graduationClassesByStudentId[(int) $row->student_id] ?? null;
+
+                    return [
+                        'sn' => $index + 1,
+                        'student_id' => (int) $row->student_id,
+                        'user_id' => (int) $row->user_id,
+                        'name' => (string) $row->name,
+                        'email' => (string) ($row->email ?? ''),
+                        'education_level' => (string) ($row->education_level ?? ''),
+                        'graduated_at' => $row->graduated_at,
+                        'graduation_session' => $row->graduation_session_name ?: $row->graduation_academic_year,
+                        'last_class' => $lastClass ? [
+                            'id' => (int) $lastClass->class_id,
+                            'name' => (string) $lastClass->class_name,
+                            'level' => (string) $lastClass->class_level,
+                        ] : null,
+                    ];
+                })->all(),
+            ],
+        ]);
+    }
+
+    // POST /api/school-admin/promotion/graduated-students/restore
+    // Reinstates selected students in the current session while preserving
+    // records from the session in which they were originally marked graduated.
+    public function restoreGraduatedStudents(Request $request)
+    {
+        if (!Schema::hasColumn('students', 'status')) {
+            return response()->json([
+                'message' => 'Graduation recovery is not available until the latest database migrations have been run.',
+            ], 503);
+        }
+
+        $schoolId = (int) $request->user()->school_id;
+        [$session, $currentTerm] = $this->resolveCurrentSessionAndTerm($schoolId);
+        if (!$session || !$currentTerm) {
+            return response()->json([
+                'message' => 'Set a current academic session and term before restoring a student from graduation.',
+            ], 422);
+        }
+
+        $payload = $request->validate([
+            'target_class_id' => ['required', 'integer'],
+            'student_ids' => ['required', 'array', 'min:1', 'max:1000'],
+            'student_ids.*' => ['required', 'integer', 'distinct'],
+        ]);
+
+        $targetClass = SchoolClass::query()
+            ->where('id', (int) $payload['target_class_id'])
+            ->where('school_id', $schoolId)
+            ->where('academic_session_id', (int) $session->id)
+            ->first();
+
+        if (!$targetClass || !$this->classIsTemplateActive($targetClass)) {
+            return response()->json([
+                'message' => 'Choose an active class in the current academic session for the students being restored.',
+            ], 422);
+        }
+
+        $studentIds = collect($payload['student_ids'])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $students = Student::query()
+            ->where('school_id', $schoolId)
+            ->where('status', 'graduated')
+            ->whereIn('id', $studentIds)
+            ->get(['id', 'user_id', 'graduation_session_id']);
+
+        if ($students->count() !== count($studentIds)) {
+            return response()->json([
+                'message' => 'One or more selected students are no longer marked as graduated. Refresh the list and try again.',
+            ], 422);
+        }
+
+        // A current-session result tied to another class cannot be moved safely.
+        $studentIdsWithConflictingResults = DB::table('results')
+            ->join('term_subjects', 'term_subjects.id', '=', 'results.term_subject_id')
+            ->join('terms', 'terms.id', '=', 'term_subjects.term_id')
+            ->where('results.school_id', $schoolId)
+            ->where('terms.academic_session_id', (int) $session->id)
+            ->where('term_subjects.class_id', '!=', (int) $targetClass->id)
+            ->whereIn('results.student_id', $studentIds)
+            ->distinct()
+            ->pluck('results.student_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (!empty($studentIdsWithConflictingResults)) {
+            return response()->json([
+                'message' => 'Recovery was not applied because one or more selected students already have current-session results in another class. Contact support before moving those graded records.',
+            ], 422);
+        }
+
+        $termIds = Term::query()
+            ->where('school_id', $schoolId)
+            ->where('academic_session_id', (int) $session->id)
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        $currentMembershipsByStudentId = DB::table('class_students')
+            ->where('school_id', $schoolId)
+            ->where('academic_session_id', (int) $session->id)
+            ->whereIn('student_id', $studentIds)
+            ->orderByDesc('id')
+            ->get(['id', 'student_id', 'class_id', 'roll_number', 'enrolled_at'])
+            ->groupBy('student_id');
+
+        $graduationMembershipsByStudentId = DB::table('class_students as cs')
+            ->join('students as s', 's.id', '=', 'cs.student_id')
+            ->where('cs.school_id', $schoolId)
+            ->whereIn('cs.student_id', $studentIds)
+            ->whereColumn('cs.academic_session_id', 's.graduation_session_id')
+            ->orderByDesc('cs.id')
+            ->get(['cs.student_id', 'cs.roll_number', 'cs.enrolled_at'])
+            ->unique('student_id')
+            ->keyBy('student_id');
+
+        DB::transaction(function () use (
+            $schoolId,
+            $session,
+            $targetClass,
+            $students,
+            $termIds,
+            $currentMembershipsByStudentId,
+            $graduationMembershipsByStudentId
+        ) {
+            foreach ($students as $student) {
+                $studentId = (int) $student->id;
+                $currentMemberships = $currentMembershipsByStudentId->get($studentId, collect());
+                $targetMembership = $currentMemberships
+                    ->first(fn ($membership) => (int) $membership->class_id === (int) $targetClass->id);
+                $membership = $targetMembership
+                    ?: $currentMemberships->first()
+                    ?: $graduationMembershipsByStudentId->get($studentId);
+
+                $sourceDepartmentId = $this->resolveMostRecentDepartmentId($schoolId, $studentId);
+                $targetDepartmentId = $this->resolveTargetDepartmentId($schoolId, $targetClass, $sourceDepartmentId);
+
+                DB::table('class_students')
+                    ->where('school_id', $schoolId)
+                    ->where('academic_session_id', (int) $session->id)
+                    ->where('student_id', $studentId)
+                    ->where('class_id', '!=', (int) $targetClass->id)
+                    ->delete();
+
+                DB::table('class_students')->updateOrInsert([
+                    'school_id' => $schoolId,
+                    'academic_session_id' => (int) $session->id,
+                    'class_id' => (int) $targetClass->id,
+                    'student_id' => $studentId,
+                ], [
+                    'roll_number' => $membership?->roll_number,
+                    'enrolled_at' => $membership?->enrolled_at ?? now()->toDateString(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                foreach ($termIds as $termId) {
+                    $termEnrollments = DB::table('enrollments')
+                        ->where('student_id', $studentId)
+                        ->where('term_id', $termId);
+                    if (Schema::hasColumn('enrollments', 'school_id')) {
+                        $termEnrollments->where('school_id', $schoolId);
+                    }
+
+                    $termEnrollments
+                        ->where('class_id', '!=', (int) $targetClass->id)
+                        ->delete();
+
+                    $targetEnrollments = DB::table('enrollments')
+                        ->where('student_id', $studentId)
+                        ->where('term_id', $termId)
+                        ->where('class_id', (int) $targetClass->id)
+                        ->orderByDesc('id');
+                    if (Schema::hasColumn('enrollments', 'school_id')) {
+                        $targetEnrollments->where('school_id', $schoolId);
+                    }
+
+                    $targetEnrollmentRows = $targetEnrollments->get(['id']);
+                    if ($targetEnrollmentRows->isNotEmpty()) {
+                        DB::table('enrollments')
+                            ->where('id', (int) $targetEnrollmentRows->first()->id)
+                            ->update([
+                                'department_id' => $targetDepartmentId,
+                                'updated_at' => now(),
+                            ]);
+
+                        $duplicateIds = $targetEnrollmentRows->skip(1)
+                            ->pluck('id')
+                            ->map(fn ($id) => (int) $id)
+                            ->all();
+                        if (!empty($duplicateIds)) {
+                            DB::table('enrollments')->whereIn('id', $duplicateIds)->delete();
+                        }
+                        continue;
+                    }
+
+                    $enrollmentData = [
+                        'student_id' => $studentId,
+                        'class_id' => (int) $targetClass->id,
+                        'term_id' => $termId,
+                        'department_id' => $targetDepartmentId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+                    if (Schema::hasColumn('enrollments', 'school_id')) {
+                        $enrollmentData['school_id'] = $schoolId;
+                    }
+                    DB::table('enrollments')->insert($enrollmentData);
+                }
+
+                $studentUpdate = [
+                    'status' => 'active',
+                    'education_level' => $targetClass->level,
+                    'updated_at' => now(),
+                ];
+                if (Schema::hasColumn('students', 'graduated_at')) {
+                    $studentUpdate['graduated_at'] = null;
+                }
+                if (Schema::hasColumn('students', 'graduation_session_id')) {
+                    $studentUpdate['graduation_session_id'] = null;
+                }
+                if (Schema::hasColumn('students', 'exit_reason')) {
+                    $studentUpdate['exit_reason'] = null;
+                }
+                foreach (['reactivation_requested_at', 'reactivation_requested_by_user_id', 'reactivation_approved_at', 'reactivation_approved_by_user_id'] as $column) {
+                    if (Schema::hasColumn('students', $column)) {
+                        $studentUpdate[$column] = null;
+                    }
+                }
+
+                Student::query()
+                    ->where('id', $studentId)
+                    ->where('school_id', $schoolId)
+                    ->update($studentUpdate);
+
+                User::query()
+                    ->where('id', (int) $student->user_id)
+                    ->where('school_id', $schoolId)
+                    ->where('role', 'student')
+                    ->update([
+                        'is_active' => true,
+                        'updated_at' => now(),
+                    ]);
+            }
+        });
+
+        return response()->json([
+            'message' => count($studentIds) . ' student(s) restored from Graduated to ' . $targetClass->name . '. Their previous session results were kept unchanged.',
+            'data' => [
+                'restored_count' => count($studentIds),
+                'class' => [
+                    'id' => (int) $targetClass->id,
+                    'name' => (string) $targetClass->name,
+                    'level' => (string) $targetClass->level,
+                ],
             ],
         ]);
     }
@@ -862,6 +1194,21 @@ class PromotionController extends Controller
         }
 
         $departmentId = $query->value('enrollments.department_id');
+        return $departmentId ? (int) $departmentId : null;
+    }
+
+    private function resolveMostRecentDepartmentId(int $schoolId, int $studentId): ?int
+    {
+        $query = DB::table('enrollments')
+            ->where('student_id', $studentId)
+            ->whereNotNull('department_id')
+            ->orderByDesc('id');
+
+        if (Schema::hasColumn('enrollments', 'school_id')) {
+            $query->where('school_id', $schoolId);
+        }
+
+        $departmentId = $query->value('department_id');
         return $departmentId ? (int) $departmentId : null;
     }
 

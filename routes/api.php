@@ -382,6 +382,10 @@ Route::patch('/school-admin/entrance-exam/applications/{application}/status', [S
 
     Route::get('/school-admin/promotion/classes', [PromotionController::class, 'classes'])
         ->middleware('feature:academic_session');
+    Route::get('/school-admin/promotion/graduated-students', [PromotionController::class, 'graduatedStudents'])
+        ->middleware('feature:academic_session');
+    Route::post('/school-admin/promotion/graduated-students/restore', [PromotionController::class, 'restoreGraduatedStudents'])
+        ->middleware('feature:academic_session');
     Route::get('/school-admin/promotion/classes/{class}/students', [PromotionController::class, 'classStudents'])
         ->middleware('feature:academic_session');
     Route::post('/school-admin/promotion/classes/{class}/students/{student}/demote', [PromotionController::class, 'demote'])
