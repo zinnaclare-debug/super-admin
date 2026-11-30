@@ -398,12 +398,10 @@ export default function StudentResult() {
             </div>
 
             <div className="rs-cards" style={{ marginBottom: 14 }}>
-              {!usesClassicPreview ? (
-                <div className="rs-card-btn" style={{ cursor: "default" }}>
-                  <h3 className="rs-card-title">Teacher Comment</h3>
-                  <p className="rs-card-meta">{entry.teacher_comment || "-"}</p>
-                </div>
-              ) : null}
+              <div className="rs-card-btn" style={{ cursor: "default" }}>
+                <h3 className="rs-card-title">Class Teacher Comment</h3>
+                <p className="rs-card-meta">{entry.teacher_comment || "-"}</p>
+              </div>
 
               {(entry.behaviour_traits || []).map((trait) => (
                 <div key={trait.label} className="rs-card-btn" style={{ cursor: "default" }}>

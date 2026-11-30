@@ -598,12 +598,10 @@ export default function StudentReport() {
               </p>
 
 
-              {!usesClassicResultPreview ? (
-                <div className="student-report-note-block">
-                  <div className="student-report-note-label">Teacher Comment</div>
-                  <div className="student-report-note-box student-report-note-box--tall">{resultEntry.teacher_comment || "-"}</div>
-                </div>
-              ) : null}
+              <div className="student-report-note-block">
+                <div className="student-report-note-label">Class Teacher Comment</div>
+                <div className="student-report-note-box student-report-note-box--tall">{resultEntry.teacher_comment || "-"}</div>
+              </div>
 
               {(resultEntry.behaviour_traits || []).length > 0 ? (
                 <div className="student-report-trait-grid">

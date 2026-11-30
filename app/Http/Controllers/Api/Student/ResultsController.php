@@ -537,6 +537,13 @@ class ResultsController extends Controller
             $rows,
             $resultTemplate
         );
+        $attendance = StudentAttendance::query()
+            ->where('school_id', $schoolId)
+            ->where('class_id', $classId)
+            ->where('term_id', $termId)
+            ->where('student_id', (int) $student->id)
+            ->first(['comment']);
+        $classTeacherComment = trim((string) ($attendance?->comment ?? ''));
 
         return response()->json([
             'data' => $rows,
@@ -544,6 +551,7 @@ class ResultsController extends Controller
             'result_template' => $resultTemplate,
             'result_type' => $resultType,
             'supports_cumulative' => $this->termSupportsCumulative($term),
+            'class_teacher_comment' => $classTeacherComment !== '' ? $classTeacherComment : null,
         ]);
     }
     // GET /api/student/results/download?class_id=1&term_id=2

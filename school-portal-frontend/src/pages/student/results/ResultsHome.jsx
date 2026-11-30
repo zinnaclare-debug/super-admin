@@ -104,6 +104,7 @@ export default function StudentResultsHome() {
   const [results, setResults] = useState([]);
   const [assessmentSchema, setAssessmentSchema] = useState(DEFAULT_SCHEMA);
   const [resultTemplate, setResultTemplate] = useState(null);
+  const [teacherComment, setTeacherComment] = useState("");
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingResults, setLoadingResults] = useState(false);
   const [requestingPdf, setRequestingPdf] = useState(false);
@@ -185,6 +186,7 @@ export default function StudentResultsHome() {
       setResults([]);
       setAssessmentSchema(DEFAULT_SCHEMA);
       setResultTemplate(null);
+      setTeacherComment("");
       return;
     }
 
@@ -192,6 +194,7 @@ export default function StudentResultsHome() {
       setResults([]);
       setAssessmentSchema(DEFAULT_SCHEMA);
       setResultTemplate(null);
+      setTeacherComment("");
       setError("");
       return;
     }
@@ -209,11 +212,13 @@ export default function StudentResultsHome() {
       setResults(res.data?.data || []);
       setAssessmentSchema(normalizeSchema(res.data?.assessment_schema));
       setResultTemplate(res.data?.result_template || null);
+      setTeacherComment(String(res.data?.class_teacher_comment || "").trim());
     } catch (e) {
       setError(e?.response?.data?.message || "Failed to load results");
       setResults([]);
       setAssessmentSchema(DEFAULT_SCHEMA);
       setResultTemplate(null);
+      setTeacherComment("");
     } finally {
       setLoadingResults(false);
     }
@@ -418,6 +423,15 @@ export default function StudentResultsHome() {
           <p className="rs-state rs-state--error" style={{ marginTop: 10 }}>
             {pdfJob.error_message || "Result PDF generation failed. Please try again."}
           </p>
+        ) : null}
+
+        {teacherComment ? (
+          <div className="rs-cards" style={{ marginTop: 14 }}>
+            <div className="rs-card-btn" style={{ cursor: "default" }}>
+              <h3 className="rs-card-title">Class Teacher Comment</h3>
+              <p className="rs-card-meta">{teacherComment}</p>
+            </div>
+          </div>
         ) : null}
 
         {loadingResults ? (
