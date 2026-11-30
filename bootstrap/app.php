@@ -33,7 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (PostTooLargeException $exception, $request) {
             if ($request->is('api/*')) {
                 return response()->json([
-                    'message' => 'Too large. Upload files must not exceed 150 KB.',
+                    'message' => $request->is('api/staff/e-library')
+                        ? 'The selected e-library PDF is larger than the server can receive. Choose a source file no larger than 20 MB.'
+                        : 'The upload is larger than the server can accept. Please choose a smaller file and try again.',
                 ], 413);
             }
 

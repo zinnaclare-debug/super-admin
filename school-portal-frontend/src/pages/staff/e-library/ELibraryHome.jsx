@@ -11,6 +11,15 @@ const MAX_SOURCE_FILE_BYTES = 20 * 1024 * 1024;
 
 const fileSizeLabel = (bytes) => `${(bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MB`;
 
+const uploadErrorMessage = (error) => {
+  const response = error?.response?.data;
+  const fieldMessage = Object.values(response?.errors || {})
+    .flatMap((messages) => (Array.isArray(messages) ? messages : [messages]))
+    .find((message) => typeof message === "string" && message.trim());
+
+  return fieldMessage || response?.message || "Upload failed. Please try again.";
+};
+
 export default function ELibraryHome() {
   const [books, setBooks] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -90,9 +99,8 @@ export default function ELibraryHome() {
 
     setUploading(true);
     try {
-      const response = await api.post("/api/staff/e-library", fd, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      // Let the browser include FormData's boundary so Laravel can read the uploaded file.
+      const response = await api.post("/api/staff/e-library", fd);
       setTermSubjectId("");
       setTitle("");
       setAuthor("");
@@ -102,7 +110,7 @@ export default function ELibraryHome() {
       await load();
       alert(response.data?.message || "Uploaded");
     } catch (e2) {
-      alert(e2?.response?.data?.message || "Upload failed");
+      alert(uploadErrorMessage(e2));
     } finally {
       setUploading(false);
     }

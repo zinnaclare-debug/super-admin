@@ -9,11 +9,14 @@ use App\Models\Term;
 use App\Models\TermSubject;
 use App\Support\PdfUploadOptimizer;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Storage;
 
 class ELibraryController extends Controller
 {
+  private const MAX_SOURCE_UPLOAD_KILOBYTES = 20 * 1024;
+
   // Backward-compatible alias for older route bindings.
   public function index(Request $request)
   {
@@ -126,6 +129,13 @@ class ELibraryController extends Controller
 
     $schoolId = $user->school_id;
 
+    $uploadedFile = $request->file('file');
+    if ($uploadedFile instanceof UploadedFile && !$uploadedFile->isValid()) {
+      throw ValidationException::withMessages([
+        'file' => [$this->uploadFailureMessage($uploadedFile->getError())],
+      ]);
+    }
+
     $data = $request->validate([
       'term_subject_id' => 'required|integer|exists:term_subjects,id',
       'title' => 'required|string|max:150',
@@ -133,7 +143,12 @@ class ELibraryController extends Controller
       'description' => 'nullable|string|max:500',
       // Larger source PDFs are accepted only so the inbuilt optimizer can
       // create a final e-library file at or below the 2 MB storage limit.
-      'file' => 'required|file|mimes:pdf|max:20480',
+      'file' => ['bail', 'required', 'file', 'mimes:pdf', 'max:' . self::MAX_SOURCE_UPLOAD_KILOBYTES],
+    ], [
+      'file.required' => 'Choose a PDF to upload.',
+      'file.file' => 'The selected file could not be received. Please choose the PDF again.',
+      'file.mimes' => 'The e-library accepts PDF files only.',
+      'file.max' => 'The source PDF must not be larger than 20 MB. The saved library copy will be optimized to 2 MB or less.',
     ]);
 
     // ✅ enforce: term_subject belongs to same school AND assigned to this teacher
@@ -185,6 +200,19 @@ class ELibraryController extends Controller
         'file_url' => Storage::disk('public')->url($book->file_path),
       ]
     ], 201);
+  }
+
+  private function uploadFailureMessage(int $errorCode): string
+  {
+    return match ($errorCode) {
+      \UPLOAD_ERR_INI_SIZE, \UPLOAD_ERR_FORM_SIZE => 'The selected PDF is larger than the server can receive. Choose a PDF no larger than 20 MB.',
+      \UPLOAD_ERR_PARTIAL => 'The PDF was only partly uploaded. Check your connection and try again.',
+      \UPLOAD_ERR_NO_FILE => 'Choose a PDF to upload.',
+      \UPLOAD_ERR_NO_TMP_DIR => 'The server upload folder is unavailable. Please contact the administrator.',
+      \UPLOAD_ERR_CANT_WRITE => 'The server could not save the uploaded PDF. Please try again.',
+      \UPLOAD_ERR_EXTENSION => 'A server extension stopped the PDF upload. Please contact the administrator.',
+      default => 'The selected PDF could not be uploaded. Please try again.',
+    };
   }
 
   // DELETE /api/staff/e-library/{book}
