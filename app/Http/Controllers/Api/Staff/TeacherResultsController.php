@@ -249,23 +249,15 @@ class TeacherResultsController extends Controller
         ->all();
     }
 
-    $entrySchemaResolution = $this->entrySchemaForSubject($resultsByStudentId, $assessmentSchema);
-    if ($entrySchemaResolution['conflict']) {
-      return response()->json([
-        'message' => $entrySchemaResolution['message'],
-      ], 409);
-    }
-
-    $entrySchema = $entrySchemaResolution['schema'];
-    $usesClassicComponents = AssessmentSchema::usesClassicComponents($entrySchema);
+    $usesClassicComponents = AssessmentSchema::usesClassicComponents($assessmentSchema);
 
     $rows = $students
-      ->map(function ($student) use ($entrySchema, $resultsByStudentId, $schoolId, $usesClassicComponents) {
+      ->map(function ($student) use ($assessmentSchema, $resultsByStudentId, $schoolId, $usesClassicComponents) {
         $resultRow = $resultsByStudentId[(int) $student->student_id] ?? null;
-        $caBreakdown = AssessmentSchema::normalizeBreakdown($resultRow->ca_breakdown ?? null, $entrySchema, (float) ($resultRow->ca ?? 0));
+        $caBreakdown = $this->breakdownForActiveSchema($resultRow, $assessmentSchema);
         $caTotal = AssessmentSchema::breakdownTotal($caBreakdown);
-        $exam = max(0, min((float) $entrySchema['exam_max'], (float) ($resultRow->exam ?? 0)));
-        $total = AssessmentSchema::totalFromScores($caBreakdown, $caTotal, $exam, $resultRow->classic_components ?? null, $entrySchema);
+        $exam = max(0, min((float) $assessmentSchema['exam_max'], (float) ($resultRow->exam ?? 0)));
+        $total = AssessmentSchema::totalFromScores($caBreakdown, $caTotal, $exam, $resultRow->classic_components ?? null, $assessmentSchema);
 
         return [
           'student_id' => (int) $student->student_id,
@@ -279,7 +271,7 @@ class TeacherResultsController extends Controller
           'grade' => $this->gradeFromTotal($schoolId, $total),
           'teacher_comment' => trim((string) ($resultRow->teacher_comment ?? '')),
           'classic_components' => $usesClassicComponents
-            ? ClassicResultComponents::normalize($resultRow->classic_components ?? null, $entrySchema)
+            ? ClassicResultComponents::normalize($resultRow->classic_components ?? null, $assessmentSchema)
             : null,
         ];
       })
@@ -292,14 +284,10 @@ class TeacherResultsController extends Controller
         'class_name' => (string) ($subjectSummary->class_name ?? ''),
         'class_level' => (string) ($subjectSummary->class_level ?? ''),
         'term_name' => (string) ($subjectSummary->term_name ?? ''),
-        'assessment_schema' => $entrySchema,
+        'assessment_schema' => $assessmentSchema,
         'grading_schema' => GradingSchema::normalize($school?->grading_schema),
         'results_published' => $school?->resultsArePublished() ?? false,
         'uses_classic_components' => $usesClassicComponents,
-        'entry_schema_source' => $entrySchemaResolution['source'],
-        'entry_schema_notice' => $entrySchemaResolution['source'] === 'saved'
-          ? 'This subject keeps the grading limits used when score entry began, so previously saved scores stay unchanged.'
-          : null,
         'departments' => $rows
           ->map(fn ($row) => [
             'id' => (int) ($row['department_id'] ?? 0),
@@ -322,8 +310,6 @@ class TeacherResultsController extends Controller
     $school = School::find((int) $schoolId);
     $assessmentSchema = $this->assessmentSchemaForTermSubject($school, $termSubject);
     $caMaxes = $assessmentSchema['ca_maxes'];
-    $examMax = (float) $assessmentSchema['exam_max'];
-    $caTotalMax = array_sum($caMaxes);
 
     $hasCaBreakdown = $this->hasResultCaBreakdownColumn();
     $hasTeacherComment = $this->hasResultTeacherCommentColumn();
@@ -373,23 +359,12 @@ class TeacherResultsController extends Controller
 
     // A result snapshot is immutable for grading shape. This keeps previously uploaded
     // Classic Full records intact when a school changes the template for new entries.
-    // Resolve the grading pattern from every saved row in this subject, not
-    // merely the rows in the request. That prevents a partial browser request
-    // from silently mixing two historical allocation patterns.
     $existingResultsByStudent = Result::query()
       ->where('school_id', $schoolId)
       ->where('term_subject_id', $termSubject->id)
       ->orderBy('id')
       ->get(['student_id', 'ca', 'ca_breakdown', 'exam', 'assessment_profile', 'classic_components'])
       ->keyBy('student_id');
-
-    $entrySchemaResolution = $this->entrySchemaForSubject($existingResultsByStudent->all(), $assessmentSchema);
-    if ($entrySchemaResolution['conflict']) {
-      throw ValidationException::withMessages([
-        'scores' => [$entrySchemaResolution['message']],
-      ]);
-    }
-    $entrySchema = $entrySchemaResolution['schema'];
 
     $eligibleStudentIdsQuery = Enrollment::query()
       ->where('enrollments.class_id', $termSubject->class_id)
@@ -441,7 +416,7 @@ class TeacherResultsController extends Controller
       }
 
       $existingResult = $existingResultsByStudent->get($studentId);
-      $rowSchema = $entrySchema;
+      $rowSchema = $assessmentSchema;
       $rowCaMaxes = $rowSchema['ca_maxes'];
       $rowCaSlotCount = max(1, count($rowCaMaxes));
       $rowCaTotalMax = array_sum($rowCaMaxes);
@@ -666,85 +641,20 @@ class TeacherResultsController extends Controller
     return GradingSchema::gradeForTotal($schema, $total);
   }
 
-  private function entrySchemaForSubject(iterable $results, array $currentSchema): array
+  private function breakdownForActiveSchema(?object $result, array $assessmentSchema): array
   {
-    $current = AssessmentSchema::normalizeSchema($currentSchema);
-    $savedProfiles = [];
-
-    foreach ($results as $result) {
-      if (! $this->resultHasEnteredScores($result)) {
-        continue;
-      }
-
-      $savedSchema = AssessmentSchema::schemaForResult($result->assessment_profile ?? null, $current);
-      $signature = AssessmentSchema::scoringProfileSignature($savedSchema);
-      $savedProfiles[$signature] ??= $savedSchema;
+    if (! $result) {
+      return AssessmentSchema::normalizeBreakdown(null, $assessmentSchema);
     }
 
-    if (count($savedProfiles) === 0) {
-      return [
-        'schema' => $current,
-        'source' => 'current',
-        'conflict' => false,
-        'message' => null,
-      ];
+    $rawBreakdown = $result->ca_breakdown ?? null;
+    $legacyCa = (float) ($result->ca ?? 0);
+
+    if (AssessmentSchema::hasMatchingScoringProfile($result->assessment_profile ?? null, $assessmentSchema)) {
+      return AssessmentSchema::normalizeBreakdown($rawBreakdown, $assessmentSchema, $legacyCa);
     }
 
-    if (count($savedProfiles) === 1) {
-      return [
-        'schema' => array_values($savedProfiles)[0],
-        'source' => 'saved',
-        'conflict' => false,
-        'message' => null,
-      ];
-    }
-
-    return [
-      'schema' => $current,
-      'source' => 'conflict',
-      'conflict' => true,
-      'message' => 'This subject contains scores saved under more than one grading pattern. Please contact the school administrator before editing it, so existing results are not changed.',
-    ];
-  }
-
-  private function resultHasEnteredScores(?object $result): bool
-  {
-    if (!$result) {
-      return false;
-    }
-
-    if ((float) ($result->ca ?? 0) > 0 || (float) ($result->exam ?? 0) > 0) {
-      return true;
-    }
-
-    $breakdown = $result->ca_breakdown ?? [];
-    if (is_string($breakdown)) {
-      $decoded = json_decode($breakdown, true);
-      $breakdown = is_array($decoded) ? $decoded : [];
-    }
-    if (is_array($breakdown) && collect($breakdown)->contains(fn ($value) => (float) $value > 0)) {
-      return true;
-    }
-
-    $components = $result->classic_components ?? [];
-    if (is_string($components)) {
-      $decoded = json_decode($components, true);
-      $components = is_array($decoded) ? $decoded : [];
-    }
-    if (!is_array($components)) {
-      return false;
-    }
-
-    // _initialized is written only after a staff member saves an editable
-    // classic component, including a deliberate zero score.
-    if (filter_var($components['_initialized'] ?? false, FILTER_VALIDATE_BOOL)) {
-      return true;
-    }
-
-    $psychomotor = is_array($components['psychomotor'] ?? null) ? $components['psychomotor'] : [];
-    return collect($psychomotor)->contains(fn ($value) => (float) $value > 0)
-      || (float) ($components['quiz'] ?? 0) > 0
-      || (float) ($components['note_copying'] ?? 0) > 0;
+    return AssessmentSchema::redistributeBreakdown($rawBreakdown, $assessmentSchema, $legacyCa);
   }
 
   private function assessmentSchemaForTermSubject(?School $school, TermSubject $termSubject): array

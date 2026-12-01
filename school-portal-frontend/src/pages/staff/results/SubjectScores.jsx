@@ -171,7 +171,6 @@ export default function SubjectScores() {
   const [saving, setSaving] = useState(false);
   const [resultsPublished, setResultsPublished] = useState(false);
   const [usesClassicComponents, setUsesClassicComponents] = useState(false);
-  const [entrySchemaNotice, setEntrySchemaNotice] = useState("");
   const [commentOnlyCriteria, setCommentOnlyCriteria] = useState([]);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
 
@@ -245,7 +244,6 @@ export default function SubjectScores() {
       setSubjectName(String(data.subject_name || '').trim());
       setResultsPublished(Boolean(data.results_published));
       setUsesClassicComponents(Boolean(data.uses_classic_components));
-      setEntrySchemaNotice(String(data.entry_schema_notice || '').trim());
       setRows((data.students || []).map((row) => (
         isCommentsOnlySheet
           ? { ...row, learning_observations: row.learning_observations || {} }
@@ -256,7 +254,6 @@ export default function SubjectScores() {
       setSubjectName('');
       setResultsPublished(false);
       setUsesClassicComponents(false);
-      setEntrySchemaNotice("");
       setCommentOnlyCriteria([]);
     } finally {
       setLoading(false);
@@ -413,7 +410,6 @@ export default function SubjectScores() {
           </div>
         </section>
 
-        {entrySchemaNotice ? <p className="staff-scores__profile-note">{entrySchemaNotice}</p> : null}
         {!commentsOnly && usesClassicComponents ? <p className="staff-scores-classic-note">Psychomotor, Quiz and Note Copying start with the school&apos;s configured defaults. Adjust them for an individual student when needed; all components together must remain within 100 marks.</p> : null}
         {resultsPublished ? <div className="staff-scores__locked" role="status"><span aria-hidden="true">!</span>Results are published. Editing is locked until the school administrator unpublishes them.</div> : null}
 

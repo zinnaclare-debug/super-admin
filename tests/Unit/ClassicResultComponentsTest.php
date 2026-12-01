@@ -108,7 +108,7 @@ class ClassicResultComponentsTest extends TestCase
     {
         $schema = [
             'layout' => 'classic',
-            'ca_maxes' => [8, 8, 8, 8, 8],
+            'ca_maxes' => [10, 10, 10, 10, 0],
             'exam_max' => 40,
             'psychomotor_maxes' => [2, 2, 2, 2, 2],
             'quiz_max' => 5,
@@ -131,5 +131,23 @@ class ClassicResultComponentsTest extends TestCase
             AssessmentSchema::scoringProfileSignature($schema),
             AssessmentSchema::scoringProfileSignature($differentLimits)
         );
+    }
+
+    public function test_old_ca_total_is_redistributed_into_the_current_school_layout(): void
+    {
+        $breakdown = AssessmentSchema::redistributeBreakdown(
+            [6, 6, 6, 6, 6],
+            [
+                'layout' => 'classic',
+                'ca_maxes' => [40, 0, 0, 0, 0],
+                'exam_max' => 40,
+                'psychomotor_maxes' => [2, 2, 2, 2, 2],
+                'quiz_max' => 5,
+                'note_copying_max' => 5,
+            ],
+            30
+        );
+
+        $this->assertSame([30.0, 0.0, 0.0, 0.0, 0.0], $breakdown);
     }
 }

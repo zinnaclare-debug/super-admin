@@ -231,6 +231,56 @@ class AssessmentSchema
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '';
     }
 
+    public static function hasMatchingScoringProfile(mixed $savedProfile, array $currentSchema): bool
+    {
+        $decoded = is_string($savedProfile) ? json_decode($savedProfile, true) : null;
+        $profile = is_array($savedProfile) ? $savedProfile : (is_array($decoded) ? $decoded : null);
+
+        // Records created before profile snapshots were introduced should keep
+        // their visible CA columns instead of being redistributed blindly.
+        if (! is_array($profile) || ! isset($profile['ca_maxes'])) {
+            return true;
+        }
+
+        return self::scoringProfileSignature($profile) === self::scoringProfileSignature($currentSchema);
+    }
+
+    /**
+     * Move an existing CA total into a newly configured set of CA slots.
+     * This is used only for an active term after a school changes its layout,
+     * preserving the entered total without assuming that a particular CA label
+     * has a fixed mark allocation.
+     */
+    public static function redistributeBreakdown(mixed $rawBreakdown, array $schema, float $legacyCa = 0): array
+    {
+        $source = [];
+        if (is_string($rawBreakdown)) {
+            $decoded = json_decode($rawBreakdown, true);
+            $source = is_array($decoded) ? $decoded : [];
+        } elseif (is_array($rawBreakdown)) {
+            $source = $rawBreakdown;
+        }
+
+        $enteredTotal = 0.0;
+        for ($index = 0; $index < 5; $index++) {
+            $value = array_key_exists($index, $source)
+                ? $source[$index]
+                : ($source['ca' . ($index + 1)] ?? 0);
+            $enteredTotal += max(0, (float) $value);
+        }
+        $remaining = round($enteredTotal > 0 ? $enteredTotal : max(0, $legacyCa), 1);
+        $maxes = self::normalizeSchema($schema)['ca_maxes'];
+        $breakdown = [];
+
+        for ($index = 0; $index < 5; $index++) {
+            $slot = min($remaining, (float) ($maxes[$index] ?? 0));
+            $breakdown[$index] = round($slot, 1);
+            $remaining = round(max(0, $remaining - $breakdown[$index]), 1);
+        }
+
+        return $breakdown;
+    }
+
     public static function componentsTotal(mixed $rawComponents, array $schema): int
     {
         if (! self::usesClassicComponents($schema)) {
