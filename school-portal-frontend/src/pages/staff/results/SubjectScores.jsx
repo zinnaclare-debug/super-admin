@@ -18,6 +18,13 @@ const DEFAULT_SCHEMA = {
   note_copying_max: 0,
   note_copying_label: "Note Copying",
 };
+
+const DEFAULT_BEHAVIOUR_CRITERIA = Array.from({ length: 10 }, (_, index) => ({
+  key: `criterion_${index + 1}`,
+  label: `Criterion ${index + 1}`,
+}));
+const SCORE_TO_LETTER = ["-", "E", "D", "C", "B", "A"];
+const LETTER_TO_SCORE = { E: 1, D: 2, C: 3, B: 4, A: 5 };
 const DEFAULT_GRADING_SCHEMA = [
   { from: 0, to: 29, grade: "F", remark: "FAIL" },
   { from: 30, to: 39, grade: "E", remark: "NEEDS IMPROVEMENT" },
@@ -172,6 +179,8 @@ export default function SubjectScores() {
   const [resultsPublished, setResultsPublished] = useState(false);
   const [usesClassicComponents, setUsesClassicComponents] = useState(false);
   const [commentOnlyCriteria, setCommentOnlyCriteria] = useState([]);
+  const [behaviourCriteria, setBehaviourCriteria] = useState(DEFAULT_BEHAVIOUR_CRITERIA);
+  const [behaviourRatingFormat, setBehaviourRatingFormat] = useState("number");
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
 
   const departmentStorageKey = useMemo(() => `staff-results-department:${isCommentsOnlySheet ? `comments-only-${classId}` : termSubjectId}`, [classId, isCommentsOnlySheet, termSubjectId]);
@@ -238,15 +247,18 @@ export default function SubjectScores() {
       const normalizedSchema = normalizeSchema(data.assessment_schema);
       const normalizedGradingSchema = normalizeGradingSchema(data.grading_schema);
       const criteria = Array.isArray(data.comment_only_schema?.criteria) ? data.comment_only_schema.criteria : [];
+      const behaviour = Array.isArray(data.behaviour_schema?.criteria) ? data.behaviour_schema.criteria : DEFAULT_BEHAVIOUR_CRITERIA;
       setSchema(normalizedSchema);
       setGradingSchema(normalizedGradingSchema);
       setCommentOnlyCriteria(criteria);
+      setBehaviourCriteria(behaviour);
+      setBehaviourRatingFormat(data.behaviour_rating_format === "letter" ? "letter" : "number");
       setSubjectName(String(data.subject_name || '').trim());
       setResultsPublished(Boolean(data.results_published));
       setUsesClassicComponents(Boolean(data.uses_classic_components));
       setRows((data.students || []).map((row) => (
         isCommentsOnlySheet
-          ? { ...row, learning_observations: row.learning_observations || {} }
+          ? { ...row, learning_observations: row.learning_observations || {}, ratings: row.ratings || {} }
           : normalizeRow(row, normalizedSchema, normalizedGradingSchema, Boolean(data.uses_classic_components))
       )));
     } catch (e) {
@@ -336,6 +348,15 @@ export default function SubjectScores() {
     )));
   };
 
+  const updateBehaviourRating = (studentId, key, value) => {
+    if (resultsPublished) return;
+    setRows((prev) => prev.map((row) => (
+      row.student_id === studentId
+        ? { ...row, ratings: { ...row.ratings, [key]: value } }
+        : row
+    )));
+  };
+
   const saveAll = async () => {
     if (resultsPublished) {
       alert('Results have been published. Staff can edit again after results are unpublished.');
@@ -352,6 +373,10 @@ export default function SubjectScores() {
               ...observations,
               [criterion.key]: String(row.learning_observations?.[criterion.key] || '').trim(),
             }), {}),
+            ratings: behaviourCriteria.reduce((ratings, criterion) => ({
+              ...ratings,
+              [criterion.key]: Number(row.ratings?.[criterion.key] || 0),
+            }), {}),
           })),
         });
       } else {
@@ -364,7 +389,7 @@ export default function SubjectScores() {
           })),
         });
       }
-      alert(isCommentsOnlySheet ? 'Assessment observations saved successfully' : 'Saved successfully');
+      alert(isCommentsOnlySheet ? 'Assessment observations and developmental ratings saved successfully' : 'Saved successfully');
     } catch (e) {
       const fieldErrors = Object.entries(e.response?.data?.errors || {}).flatMap(([field, messages]) => {
         const match = /^scores\.(\d+)\./.exec(field);
@@ -388,10 +413,10 @@ export default function SubjectScores() {
           <div className="staff-scores__hero-copy">
             <span className="staff-scores__eyebrow">Score studio</span>
             <h2>{subjectName || "Student assessment"}</h2>
-            <p>{commentsOnly ? "Record a written observation for each learning area and every student in this class." : `Enter and review scores with the school's ${usesClassicComponents ? "classic" : "compact"} assessment pattern.`}</p>
+            <p>{commentsOnly ? "Record developmental ratings and written observations for every student in this class." : `Enter and review scores with the school's ${usesClassicComponents ? "classic" : "compact"} assessment pattern.`}</p>
             <div className="staff-scores__hero-tags">
               <span>{filteredRows.length} student{filteredRows.length === 1 ? "" : "s"}</span>
-              <span>{commentsOnly ? "Observation sheet" : `Total: ${schema.total_max}`}</span>
+              <span>{commentsOnly ? "Assessment sheet" : `Total: ${schema.total_max}`}</span>
               {selectedDepartmentId !== "all" ? <span>Filtered class</span> : null}
             </div>
           </div>
@@ -405,8 +430,8 @@ export default function SubjectScores() {
         <section className="staff-scores__summary" aria-label="Assessment summary">
           <div className="staff-scores__summary-icon" aria-hidden="true">%</div>
           <div>
-            <strong>{commentsOnly ? "Observation-based assessment" : "Assessment pattern"}</strong>
-            <p>{commentsOnly ? `${commentOnlyCriteria.length} configured learning areas are ready for written observations.` : `${caPattern}. Total maximum: 100.`}</p>
+            <strong>{commentsOnly ? "Developmental assessment" : "Assessment pattern"}</strong>
+            <p>{commentsOnly ? `${behaviourCriteria.length} developmental criteria and ${commentOnlyCriteria.length} learning areas are ready for entry.` : `${caPattern}. Total maximum: 100.`}</p>
           </div>
         </section>
 
@@ -427,7 +452,7 @@ export default function SubjectScores() {
           <div className="staff-scores__workspace-head">
             <div>
               <span className="staff-scores__eyebrow">Entry register</span>
-              <h3>{commentsOnly ? "Learning area observations" : "Enter student scores"}</h3>
+              <h3>{commentsOnly ? "Developmental ratings and learning-area observations" : "Enter student scores"}</h3>
               <p>{selectedDepartmentId === "all" ? `${filteredRows.length} students ready for entry.` : `${filteredRows.length} students shown from ${rows.length}.`}</p>
             </div>
             <button className="staff-scores__save" type="button" onClick={saveAll} disabled={saving || loading || rows.length === 0 || resultsPublished}>{saving ? "Saving..." : commentsOnly ? "Save assessment sheet" : "Save scores"}</button>
@@ -437,12 +462,15 @@ export default function SubjectScores() {
             <>
               <p className="staff-scores__scroll-hint"><span aria-hidden="true">←</span> Swipe the score fields to the side. Student names stay in view.</p>
               <div className="table-scroll staff-scores-table-wrap" aria-label="Student score entry table">
-                <table className={`staff-scores-table ${usesClassicComponents && !commentsOnly ? "staff-scores-table--classic" : ""} ${commentsOnly ? "staff-scores-table--observations" : ""}`} style={commentsOnly ? { minWidth: `${268 + Math.max(1, commentOnlyCriteria.length) * 360}px` } : undefined}>
+            <table className={`staff-scores-table ${usesClassicComponents && !commentsOnly ? "staff-scores-table--classic" : ""} ${commentsOnly ? "staff-scores-table--observations" : ""}`} style={commentsOnly ? { minWidth: `${268 + Math.max(1, behaviourCriteria.length) * 94 + Math.max(1, commentOnlyCriteria.length) * 360}px` } : undefined}>
                   <thead>
                     <tr>
                       <th className="staff-scores-table__serial staff-scores-table__serial--head" style={{ width: 70 }} rowSpan={usesClassicComponents && !commentsOnly ? 2 : 1}>S/N</th>
                       <th className="staff-scores-table__student staff-scores-table__student--head" rowSpan={usesClassicComponents && !commentsOnly ? 2 : 1}>Student</th>
-                      {commentsOnly ? commentOnlyCriteria.map((criterion) => <th key={criterion.key} className="staff-scores-table__observation-head">{criterion.label}</th>) : <>
+                      {commentsOnly ? <>
+                        {behaviourCriteria.map((criterion) => <th key={criterion.key} className="staff-scores-table__behaviour-head">{criterion.label}</th>)}
+                        {commentOnlyCriteria.map((criterion) => <th key={criterion.key} className="staff-scores-table__observation-head">{criterion.label}</th>)}
+                      </> : <>
                         {caIndices.map((idx) => <th key={`ca-head-${idx}`} rowSpan={usesClassicComponents ? 2 : 1}>{schema.ca_labels?.[idx] || `CA${idx + 1}`} <small>/{schema.ca_maxes[idx]}</small></th>)}
                         <th rowSpan={usesClassicComponents ? 2 : 1}>CA total</th>
                         <th rowSpan={usesClassicComponents ? 2 : 1}>Exam <small>/{schema.exam_max}</small></th>
@@ -460,7 +488,16 @@ export default function SubjectScores() {
                     {filteredRows.map((row, rowIndex) => <tr key={row.student_id}>
                       <td className="staff-scores-table__serial">{rowIndex + 1}</td>
                       <td className="staff-scores-table__student"><strong>{row.student_name}</strong>{row.department_name ? <small>{row.department_name}</small> : null}</td>
-                      {commentsOnly ? commentOnlyCriteria.map((criterion) => <td key={`${row.student_id}-${criterion.key}`} className="staff-scores-table__observation-cell"><textarea value={row.learning_observations?.[criterion.key] || ""} onChange={(e) => updateLearningObservation(row.student_id, criterion.key, e.target.value)} disabled={resultsPublished} maxLength={1000} rows={3} placeholder="Write observation" aria-label={`${row.student_name} ${criterion.label} observation`} /></td>) : <>
+                      {commentsOnly ? <>
+                        {behaviourCriteria.map((criterion) => {
+                          const format = row.behaviour_rating_format || behaviourRatingFormat;
+                          const score = Number(row.ratings?.[criterion.key] || 0);
+                          return <td key={`${row.student_id}-${criterion.key}`} className="staff-scores-table__behaviour-cell">
+                            {format === "letter" ? <select className="staff-score-input" value={SCORE_TO_LETTER[score] || "-"} onChange={(e) => updateBehaviourRating(row.student_id, criterion.key, e.target.value === "-" ? 0 : LETTER_TO_SCORE[e.target.value])} disabled={resultsPublished} aria-label={`${row.student_name} ${criterion.label} rating`}><option value="-">-</option>{Object.keys(LETTER_TO_SCORE).map((letter) => <option key={letter} value={letter}>{letter}</option>)}</select> : <input className="staff-score-input" type="number" min="0" max="5" inputMode="numeric" value={score} onChange={(e) => updateBehaviourRating(row.student_id, criterion.key, Math.max(0, Math.min(5, Number(e.target.value || 0))))} disabled={resultsPublished} aria-label={`${row.student_name} ${criterion.label} rating`} />}
+                          </td>;
+                        })}
+                        {commentOnlyCriteria.map((criterion) => <td key={`${row.student_id}-${criterion.key}`} className="staff-scores-table__observation-cell"><textarea value={row.learning_observations?.[criterion.key] || ""} onChange={(e) => updateLearningObservation(row.student_id, criterion.key, e.target.value)} disabled={resultsPublished} maxLength={1000} rows={3} placeholder="Write observation" aria-label={`${row.student_name} ${criterion.label} observation`} /></td>)}
+                      </> : <>
                         {caIndices.map((idx) => <td key={`ca-input-${row.student_id}-${idx}`}><input className="staff-score-input" type="number" step="0.1" inputMode="decimal" value={row.ca_breakdown?.[idx] ?? 0} min="0" max={schema.ca_maxes[idx]} onChange={(e) => updateCa(row.student_id, idx, e.target.value)} disabled={resultsPublished} aria-label={`${row.student_name} ${schema.ca_labels?.[idx] || `CA${idx + 1}`} score`} /></td>)}
                         <td className="staff-scores-table__calculated">{displayScore(row.ca)}</td>
                         <td><input className="staff-score-input" type="number" step="0.1" inputMode="decimal" value={row.exam} min="0" max={schema.exam_max} onChange={(e) => updateExam(row.student_id, e.target.value)} disabled={resultsPublished} aria-label={`${row.student_name} examination score`} /></td>
@@ -470,7 +507,7 @@ export default function SubjectScores() {
                         <td className="staff-scores-table__total">{displayScore(row.total)}</td><td><span className="staff-scores-table__grade">{row.grade}</span></td>
                       </>}
                     </tr>)}
-                    {filteredRows.length === 0 ? <tr><td colSpan={commentsOnly ? 2 + Math.max(1, commentOnlyCriteria.length) : (usesClassicComponents ? 13 + caIndices.length : 6 + caIndices.length)} className="staff-scores-table__empty">{rows.length === 0 ? "No enrolled students found for this class and term." : "No students found for the selected subclass."}</td></tr> : null}
+                    {filteredRows.length === 0 ? <tr><td colSpan={commentsOnly ? 2 + Math.max(1, behaviourCriteria.length) + Math.max(1, commentOnlyCriteria.length) : (usesClassicComponents ? 13 + caIndices.length : 6 + caIndices.length)} className="staff-scores-table__empty">{rows.length === 0 ? "No enrolled students found for this class and term." : "No students found for the selected subclass."}</td></tr> : null}
                   </tbody>
                 </table>
               </div>

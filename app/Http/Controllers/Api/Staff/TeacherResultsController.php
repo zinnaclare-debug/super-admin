@@ -12,6 +12,7 @@ use App\Models\StudentBehaviourRating;
 use App\Models\Term;
 use App\Models\TermSubject;
 use App\Support\AssessmentSchema;
+use App\Support\BehaviourSchema;
 use App\Support\ClassicResultComponents;
 use App\Support\ClassTemplateSchema;
 use App\Support\CommentOnlySchema;
@@ -552,8 +553,10 @@ class TeacherResultsController extends Controller
       ->get()
       ->keyBy('student_id');
     $commentOnlySchema = CommentOnlySchema::normalize($school?->comment_only_schema);
+    $behaviourSchema = BehaviourSchema::normalize($school?->behaviour_schema);
+    $behaviourRatingFormat = BehaviourSchema::normalizeFormat($school?->behaviour_rating_format);
 
-    $students = $studentsQuery->get()->map(function ($student) use ($observations, $commentOnlySchema) {
+    $students = $studentsQuery->get()->map(function ($student) use ($observations, $commentOnlySchema, $behaviourSchema, $behaviourRatingFormat) {
       $observation = $observations->get((int) $student->student_id);
       return [
         'student_id' => (int) $student->student_id,
@@ -561,6 +564,8 @@ class TeacherResultsController extends Controller
         'department_id' => isset($student->department_id) ? (int) $student->department_id : null,
         'department_name' => (string) ($student->department_name ?? ''),
         'learning_observations' => CommentOnlySchema::observations($observation?->learning_observations, $commentOnlySchema),
+        'ratings' => BehaviourSchema::values($observation, $behaviourSchema),
+        'behaviour_rating_format' => BehaviourSchema::normalizeFormat($observation?->behaviour_rating_format ?? $behaviourRatingFormat),
       ];
     })->values();
 
@@ -574,6 +579,8 @@ class TeacherResultsController extends Controller
       'subject_name' => 'Assessment Sheet',
       'assessment_schema' => ['comments_only' => true],
       'comment_only_schema' => $commentOnlySchema,
+      'behaviour_schema' => $behaviourSchema,
+      'behaviour_rating_format' => $behaviourRatingFormat,
       'results_published' => $school?->resultsArePublished() ?? false,
       'students' => $students,
     ]]);
@@ -604,6 +611,8 @@ class TeacherResultsController extends Controller
       'rows.*.student_id' => 'required|integer',
       'rows.*.learning_observations' => 'nullable|array|max:' . CommentOnlySchema::MAX_CRITERIA_COUNT,
       'rows.*.learning_observations.*' => 'nullable|string|max:1000',
+      'rows.*.ratings' => 'required|array|size:10',
+      'rows.*.ratings.*' => 'required|integer|min:0|max:5',
     ]);
     $validStudentIds = Enrollment::query()
       ->where('class_id', $schoolClass->id)
@@ -614,25 +623,41 @@ class TeacherResultsController extends Controller
       ->all();
     $validSet = array_flip($validStudentIds);
     $commentOnlySchema = CommentOnlySchema::normalize($school?->comment_only_schema);
+    $behaviourSchema = BehaviourSchema::normalize($school?->behaviour_schema);
 
-    DB::transaction(function () use ($payload, $schoolId, $schoolClass, $currentTerm, $user, $validSet, $commentOnlySchema) {
+    DB::transaction(function () use ($payload, $schoolId, $school, $schoolClass, $currentTerm, $user, $validSet, $commentOnlySchema, $behaviourSchema) {
       foreach ($payload['rows'] as $row) {
         $studentId = (int) $row['student_id'];
         if (! isset($validSet[$studentId])) {
           continue;
         }
-        StudentBehaviourRating::updateOrCreate(
-          ['school_id' => $schoolId, 'class_id' => $schoolClass->id, 'term_id' => $currentTerm->id, 'student_id' => $studentId],
-          [
-            'learning_observations' => CommentOnlySchema::observations($row['learning_observations'] ?? [], $commentOnlySchema),
-            'learning_area_schema' => $commentOnlySchema,
-            'set_by_user_id' => $user->id,
-          ]
-        );
+        $ratings = [];
+        foreach ($behaviourSchema['criteria'] as $criterion) {
+          $key = $criterion['key'];
+          $ratings[$key] = max(0, min(5, (int) ($row['ratings'][$key] ?? 0)));
+        }
+
+        $rating = StudentBehaviourRating::firstOrNew([
+          'school_id' => $schoolId,
+          'class_id' => $schoolClass->id,
+          'term_id' => $currentTerm->id,
+          'student_id' => $studentId,
+        ]);
+        if (! $rating->exists) {
+          $rating->behaviour_rating_format = BehaviourSchema::normalizeFormat($school?->behaviour_rating_format);
+        }
+        $rating->fill([
+          ...BehaviourSchema::legacyValues($ratings),
+          'ratings' => $ratings,
+          'learning_observations' => CommentOnlySchema::observations($row['learning_observations'] ?? [], $commentOnlySchema),
+          'learning_area_schema' => $commentOnlySchema,
+          'set_by_user_id' => $user->id,
+        ]);
+        $rating->save();
       }
     });
 
-    return response()->json(['message' => 'Assessment observations saved successfully.']);
+    return response()->json(['message' => 'Assessment observations and developmental ratings saved successfully.']);
   }
 
   private function gradeFromTotal(int $schoolId, float $total): string

@@ -104,6 +104,7 @@ export default function StudentResultsHome() {
   const [results, setResults] = useState([]);
   const [assessmentSchema, setAssessmentSchema] = useState(DEFAULT_SCHEMA);
   const [resultTemplate, setResultTemplate] = useState(null);
+  const [behaviourTraits, setBehaviourTraits] = useState([]);
   const [teacherComment, setTeacherComment] = useState("");
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingResults, setLoadingResults] = useState(false);
@@ -212,12 +213,14 @@ export default function StudentResultsHome() {
       setResults(res.data?.data || []);
       setAssessmentSchema(normalizeSchema(res.data?.assessment_schema));
       setResultTemplate(res.data?.result_template || null);
+      setBehaviourTraits(Array.isArray(res.data?.behaviour_traits) ? res.data.behaviour_traits : []);
       setTeacherComment(String(res.data?.class_teacher_comment || "").trim());
     } catch (e) {
       setError(e?.response?.data?.message || "Failed to load results");
       setResults([]);
       setAssessmentSchema(DEFAULT_SCHEMA);
       setResultTemplate(null);
+      setBehaviourTraits([]);
       setTeacherComment("");
     } finally {
       setLoadingResults(false);
@@ -434,9 +437,9 @@ export default function StudentResultsHome() {
           </div>
         ) : null}
 
-        {commentsOnly && (results[0]?.behaviour_traits || []).length > 0 ? (
+        {commentsOnly && behaviourTraits.length > 0 ? (
           <div className="rs-cards" style={{ marginTop: 14 }}>
-            {results[0].behaviour_traits.map((trait) => (
+            {behaviourTraits.map((trait) => (
               <div key={trait.label} className="rs-card-btn" style={{ cursor: "default" }}>
                 <h3 className="rs-card-title">{trait.label}</h3>
                 <p className="rs-card-meta">{trait.value || "-"}</p>
