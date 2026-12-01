@@ -2594,10 +2594,33 @@ class ResultsController extends Controller
             $caLabel = (string) ($assessmentSchema['ca_labels'][$index] ?? ('CA' . ($index + 1)));
             $caSummaryParts[] = $caLabel . ' (' . ((int) ($assessmentSchema['ca_maxes'][$index] ?? 0)) . ')';
         }
+        $classicAssessmentParts = [];
+        if ($isClassic) {
+            foreach (range(0, 4) as $index) {
+                $classicAssessmentParts[] = strtoupper((string) ($assessmentSchema['psychomotor_labels'][$index] ?? ('P' . ($index + 1))))
+                    . ' (' . ((int) ($assessmentSchema['psychomotor_maxes'][$index] ?? 0)) . ')';
+            }
+            $classicAssessmentParts[] = strtoupper((string) ($assessmentSchema['quiz_label'] ?? 'QUIZ'))
+                . ' (' . ((int) ($assessmentSchema['quiz_max'] ?? 0)) . ')';
+            $classicAssessmentParts[] = strtoupper((string) ($assessmentSchema['note_copying_label'] ?? 'NOTE COPYING'))
+                . ' (' . ((int) ($assessmentSchema['note_copying_max'] ?? 0)) . ')';
+        }
         $assessmentSummary = $isCumulative
             ? 'FIRST TERM TOTAL | SECOND TERM TOTAL | THIRD TERM TOTAL | AVERAGE'
-            : implode(', ', $caSummaryParts) . ' | ' . ($showThirdTermPreviousTotals ? 'THIRD TERM EXAM' : 'EXAM') . ' (' . ((int) $assessmentSchema['exam_max']) . ')'
-                . ($showThirdTermPreviousTotals ? ' | FIRST TERM TOTAL | SECOND TERM TOTAL | TOTAL SCORE | TOTAL AVERAGE' : ' | TOTAL');
+            : implode(' | ', array_merge(
+                $caSummaryParts,
+                [($showThirdTermPreviousTotals ? 'THIRD TERM EXAM' : 'EXAM') . ' (' . ((int) $assessmentSchema['exam_max']) . ')'],
+                $classicAssessmentParts,
+                $showThirdTermPreviousTotals
+                    ? ['FIRST TERM TOTAL', 'SECOND TERM TOTAL', 'TOTAL SCORE', 'TOTAL AVERAGE']
+                    : ['TOTAL']
+            ));
+
+        $scoreSubjectWidth = $isClassic ? '22%' : '30%';
+        $scoreRemarkWidth = $isClassic ? '13%' : '16%';
+        $scoreCellWidth = $isClassic
+            ? number_format(65 / max(1, count($activeCaIndices) + 10), 2, '.', '') . '%'
+            : '8%';
 
         $caHeaderHtml = '';
         if ($isCumulative) {
@@ -2605,7 +2628,7 @@ class ResultsController extends Controller
         } else {
             foreach ($activeCaIndices as $index) {
                 $caLabel = (string) ($assessmentSchema['ca_labels'][$index] ?? ('CA' . ($index + 1)));
-                $caHeaderHtml .= '<th style="width:8%;">' . e(strtoupper($caLabel)) . ' (' . ((int) ($assessmentSchema['ca_maxes'][$index] ?? 0)) . ')</th>';
+                $caHeaderHtml .= '<th style="width:' . $scoreCellWidth . ';">' . e(strtoupper($caLabel)) . ' (' . ((int) ($assessmentSchema['ca_maxes'][$index] ?? 0)) . ')</th>';
             }
         }
         $classicHeaderHtml = '';
@@ -2613,10 +2636,10 @@ class ResultsController extends Controller
             foreach (range(0, 4) as $index) {
                 $label = strtoupper((string) ($assessmentSchema['psychomotor_labels'][$index] ?? ('P' . ($index + 1))));
                 $maximum = (int) ($assessmentSchema['psychomotor_maxes'][$index] ?? 0);
-                $classicHeaderHtml .= '<th>' . e($label) . ' (' . $maximum . ')</th>';
+                $classicHeaderHtml .= '<th style="width:' . $scoreCellWidth . ';">' . e($label) . ' (' . $maximum . ')</th>';
             }
-            $classicHeaderHtml .= '<th>' . e(strtoupper((string) ($assessmentSchema['quiz_label'] ?? 'QUIZ'))) . ' (' . ((int) ($assessmentSchema['quiz_max'] ?? 0)) . ')</th>';
-            $classicHeaderHtml .= '<th>' . e(strtoupper((string) ($assessmentSchema['note_copying_label'] ?? 'NOTE COPYING'))) . ' (' . ((int) ($assessmentSchema['note_copying_max'] ?? 0)) . ')</th>';
+            $classicHeaderHtml .= '<th style="width:' . $scoreCellWidth . ';">' . e(strtoupper((string) ($assessmentSchema['quiz_label'] ?? 'QUIZ'))) . ' (' . ((int) ($assessmentSchema['quiz_max'] ?? 0)) . ')</th>';
+            $classicHeaderHtml .= '<th style="width:' . $scoreCellWidth . ';">' . e(strtoupper((string) ($assessmentSchema['note_copying_label'] ?? 'NOTE COPYING'))) . ' (' . ((int) ($assessmentSchema['note_copying_max'] ?? 0)) . ')</th>';
         }
         $thirdTermHeaderHtml = $showThirdTermPreviousTotals
             ? '<th style="width:8%;">First Term Total</th><th style="width:8%;">Second Term Total</th><th style="width:8%;">Total Score</th><th style="width:8%;">Total Average</th>'
@@ -2691,16 +2714,23 @@ class ResultsController extends Controller
         }
         foreach ($behaviourChunks as $chunk) {
             if ($isClassic) {
-                $behaviourRowsHtml .= '<table style="width:100%;border-collapse:collapse;margin-top:8px;table-layout:fixed;"><tbody><tr>';
+                $behaviourRowsHtml .= '<table style="width:100%;border-collapse:collapse;margin-top:5px;table-layout:fixed;"><thead><tr>';
                 foreach ($chunk as $trait) {
                     $label = strtoupper((string) ($trait['label'] ?? 'QUALITY'));
-                    $value = (string) ($trait['value'] ?? '-');
-                    $behaviourRowsHtml .= '<td style="border:1px solid #222;padding:4px;text-align:center;font-weight:700;">'
-                        . '<span style="color:#17365D;">' . e($label) . '</span> <span style="color:#64748B;">|</span> '
-                        . '<span>' . e($value) . '</span></td>';
+                    $behaviourRowsHtml .= '<th style="border:1px solid #222;padding:3px;text-align:center;font-size:5.8px;">'
+                        . e($label) . '</th>';
                 }
                 for ($emptyCell = $chunk->count(); $emptyCell < $behaviourCellsPerRow; $emptyCell++) {
-                    $behaviourRowsHtml .= '<td style="border:1px solid #222;padding:4px;">&nbsp;</td>';
+                    $behaviourRowsHtml .= '<th style="border:1px solid #222;padding:3px;">&nbsp;</th>';
+                }
+                $behaviourRowsHtml .= '</tr></thead><tbody><tr>';
+                foreach ($chunk as $trait) {
+                    $value = (string) ($trait['value'] ?? '-');
+                    $behaviourRowsHtml .= '<td style="border:1px solid #222;padding:3px;text-align:center;font-weight:700;">GRADE: '
+                        . e($value) . '</td>';
+                }
+                for ($emptyCell = $chunk->count(); $emptyCell < $behaviourCellsPerRow; $emptyCell++) {
+                    $behaviourRowsHtml .= '<td style="border:1px solid #222;padding:3px;">&nbsp;</td>';
                 }
                 $behaviourRowsHtml .= '</tr></tbody></table>';
                 continue;
@@ -2729,9 +2759,7 @@ class ResultsController extends Controller
                 . '<table class="meta" style="margin-top:0;"><tr><th style="width:18%;">KEY RATING</th>'
                 . '<td style="width:82%;">' . e($behaviourKey) . '</td></tr></table>';
         $classTeacherFooterHtml = '<table class="info-box"><tr><th>Class Teacher Name</th><td>' . e($classTeacherName) . '</td></tr></table>';
-        if (! $isClassic) {
-            $classTeacherFooterHtml .= '<table class="info-box"><tr><th>Class Teacher Comment</th><td>' . e($teacherComment) . '</td></tr></table>';
-        }
+        $classTeacherFooterHtml .= '<table class="info-box"><tr><th>Class Teacher Comment</th><td>' . e($teacherComment) . '</td></tr></table>';
         $studentPhotoBlock = $studentPhotoDataUri !== ''
             ? '<img src="' . e($studentPhotoDataUri) . '" alt="Student Photo" style="width:72px;height:72px;object-fit:cover;border:1px solid #222;" />'
             : '<div style="width:72px;height:72px;border:1px solid #222;"></div>';
@@ -2747,7 +2775,7 @@ class ResultsController extends Controller
             : '';
 
         $classicPdfCss = $isClassic
-            ? '@page { size: A4 landscape; margin: 8mm; }.scores{width:96%;margin-left:auto;margin-right:auto;table-layout:fixed;font-size:6.5px;}.scores th,.scores td{padding:3px;overflow-wrap:anywhere;}.classic-result .meta td,.classic-result .scores td{font-weight:600;}.classic-result .scores th{font-weight:700;}'
+            ? '@page { size: A4 portrait; margin: 7mm; }.scores{width:100%;table-layout:fixed;font-size:6px;}.scores th,.scores td{padding:3px 1px;overflow-wrap:anywhere;word-wrap:break-word;}.classic-result .meta td,.classic-result .scores td{font-weight:600;}.classic-result .scores th{font-size:5.4px;font-weight:700;line-height:1.1;}.classic-result .scores tr{page-break-inside:avoid;}'
             : '';
         $html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Student Result</title>'
             . '<style>'
@@ -2789,11 +2817,11 @@ class ResultsController extends Controller
             . '<tr><th>Assessment Pattern</th><td colspan="3">' . e($assessmentSummary) . '</td></tr>'
             . '</table>'
             . '<table class="scores">'
-            . '<thead><tr><th style="width:' . ($isClassic ? '14%' : '30%') . ';">Subject</th>'
+            . '<thead><tr><th style="width:' . $scoreSubjectWidth . ';">Subject</th>'
             . $caHeaderHtml
-            . ($isCumulative ? '' : '<th style="width:8%;">' . ($showThirdTermPreviousTotals ? 'Third Term Exam' : 'Exam') . ' (' . ((int) $assessmentSchema['exam_max']) . ')</th>' . $classicHeaderHtml . ($showThirdTermPreviousTotals ? '' : '<th style="width:8%;">Total</th>'))
+            . ($isCumulative ? '' : '<th style="width:' . $scoreCellWidth . ';">' . ($showThirdTermPreviousTotals ? 'Third Term Exam' : 'Exam') . ' (' . ((int) $assessmentSchema['exam_max']) . ')</th>' . $classicHeaderHtml . ($showThirdTermPreviousTotals ? '' : '<th style="width:' . $scoreCellWidth . ';">Total</th>'))
             . $thirdTermHeaderHtml
-            . '<th style="width:8%;">Grade</th><th style="width:16%;">Remark</th></tr></thead>'
+            . '<th style="width:' . $scoreCellWidth . ';">Grade</th><th style="width:' . $scoreRemarkWidth . ';">Remark</th></tr></thead>'
             . '<tbody>' . $rowsHtml . '</tbody>'
             . '</table>'
             . $gradeReferenceHtml

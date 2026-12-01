@@ -171,6 +171,7 @@ export default function SubjectScores() {
   const [saving, setSaving] = useState(false);
   const [resultsPublished, setResultsPublished] = useState(false);
   const [usesClassicComponents, setUsesClassicComponents] = useState(false);
+  const [entrySchemaNotice, setEntrySchemaNotice] = useState("");
   const [commentOnlyCriteria, setCommentOnlyCriteria] = useState([]);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
 
@@ -244,16 +245,18 @@ export default function SubjectScores() {
       setSubjectName(String(data.subject_name || '').trim());
       setResultsPublished(Boolean(data.results_published));
       setUsesClassicComponents(Boolean(data.uses_classic_components));
+      setEntrySchemaNotice(String(data.entry_schema_notice || '').trim());
       setRows((data.students || []).map((row) => (
         isCommentsOnlySheet
           ? { ...row, learning_observations: row.learning_observations || {} }
           : normalizeRow(row, normalizedSchema, normalizedGradingSchema, Boolean(data.uses_classic_components))
       )));
     } catch (e) {
-      alert(isCommentsOnlySheet ? 'Failed to load the assessment sheet' : 'Failed to load students for this subject');
+      alert(e.response?.data?.message || (isCommentsOnlySheet ? 'Failed to load the assessment sheet' : 'Failed to load students for this subject'));
       setSubjectName('');
       setResultsPublished(false);
       setUsesClassicComponents(false);
+      setEntrySchemaNotice("");
       setCommentOnlyCriteria([]);
     } finally {
       setLoading(false);
@@ -366,7 +369,15 @@ export default function SubjectScores() {
       }
       alert(isCommentsOnlySheet ? 'Assessment observations saved successfully' : 'Saved successfully');
     } catch (e) {
-      const fieldErrors = Object.values(e.response?.data?.errors || {}).flat().filter(Boolean);
+      const fieldErrors = Object.entries(e.response?.data?.errors || {}).flatMap(([field, messages]) => {
+        const match = /^scores\.(\d+)\./.exec(field);
+        const studentName = match ? rows[Number(match[1])]?.student_name : null;
+        const values = Array.isArray(messages) ? messages : [messages];
+
+        return values
+          .filter(Boolean)
+          .map((message) => studentName ? `${studentName}: ${message}` : message);
+      });
       alert(fieldErrors.join("\n") || e.response?.data?.message || (isCommentsOnlySheet ? 'Failed to save assessment observations' : 'Failed to save scores'));
     } finally {
       setSaving(false);
@@ -402,6 +413,7 @@ export default function SubjectScores() {
           </div>
         </section>
 
+        {entrySchemaNotice ? <p className="staff-scores__profile-note">{entrySchemaNotice}</p> : null}
         {!commentsOnly && usesClassicComponents ? <p className="staff-scores-classic-note">Psychomotor, Quiz and Note Copying start with the school&apos;s configured defaults. Adjust them for an individual student when needed; all components together must remain within 100 marks.</p> : null}
         {resultsPublished ? <div className="staff-scores__locked" role="status"><span aria-hidden="true">!</span>Results are published. Editing is locked until the school administrator unpublishes them.</div> : null}
 

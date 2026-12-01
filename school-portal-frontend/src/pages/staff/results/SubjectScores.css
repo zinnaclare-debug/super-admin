@@ -20,6 +20,7 @@
 .staff-scores__workspace,
 .staff-scores__summary,
 .staff-scores__filters,
+.staff-scores__profile-note,
 .staff-scores-classic-note,
 .staff-scores__locked {
   border: 1px solid rgba(148, 163, 184, 0.23);
@@ -156,6 +157,17 @@
 
 .staff-scores__summary strong { display: block; margin-bottom: 2px; }
 .staff-scores__summary p { font-size: 0.9rem; }
+
+.staff-scores__profile-note {
+  margin: 0;
+  padding: 12px 15px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #fff8e8, #f0fdfa);
+  color: #705722;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
 
 .staff-scores-classic-note {
   margin: 0;

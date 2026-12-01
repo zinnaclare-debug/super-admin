@@ -211,6 +211,26 @@ class AssessmentSchema
         return self::normalizeSchema($schema)['layout'] === 'classic';
     }
 
+    /**
+     * Return the parts of a schema that affect how a score is entered and
+     * validated. Labels deliberately do not participate: renaming "P1" or a
+     * CA heading must not make an otherwise compatible result profile conflict.
+     */
+    public static function scoringProfileSignature(mixed $schema): string
+    {
+        $normalized = self::normalizeSchema($schema);
+
+        return json_encode([
+            'layout' => $normalized['layout'],
+            'ca_maxes' => $normalized['ca_maxes'],
+            'exam_max' => $normalized['exam_max'],
+            'psychomotor_maxes' => $normalized['psychomotor_maxes'],
+            'quiz_max' => $normalized['quiz_max'],
+            'note_copying_max' => $normalized['note_copying_max'],
+            'comments_only' => $normalized['comments_only'],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '';
+    }
+
     public static function componentsTotal(mixed $rawComponents, array $schema): int
     {
         if (! self::usesClassicComponents($schema)) {

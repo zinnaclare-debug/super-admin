@@ -103,4 +103,33 @@ class ClassicResultComponentsTest extends TestCase
             'note_copying' => 0,
         ]));
     }
+
+    public function test_scoring_profile_signature_ignores_labels_but_detects_limit_changes(): void
+    {
+        $schema = [
+            'layout' => 'classic',
+            'ca_maxes' => [8, 8, 8, 8, 8],
+            'exam_max' => 40,
+            'psychomotor_maxes' => [2, 2, 2, 2, 2],
+            'quiz_max' => 5,
+            'note_copying_max' => 5,
+        ];
+        $renamed = [
+            ...$schema,
+            'ca_labels' => ['Test 1', 'Test 2', 'Test 3', 'Test 4', 'Test 5'],
+            'psychomotor_labels' => ['Neatness', 'Reading', 'Speech', 'Teamwork', 'Punctuality'],
+            'quiz_label' => 'Reading Quiz',
+            'note_copying_label' => 'Note Taking',
+        ];
+        $differentLimits = [...$schema, 'ca_maxes' => [40, 0, 0, 0, 0]];
+
+        $this->assertSame(
+            AssessmentSchema::scoringProfileSignature($schema),
+            AssessmentSchema::scoringProfileSignature($renamed)
+        );
+        $this->assertNotSame(
+            AssessmentSchema::scoringProfileSignature($schema),
+            AssessmentSchema::scoringProfileSignature($differentLimits)
+        );
+    }
 }
