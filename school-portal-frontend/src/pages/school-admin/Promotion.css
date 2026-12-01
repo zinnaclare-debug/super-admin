@@ -161,6 +161,52 @@
   border-left-color: #dc2626;
 }
 
+.promo-unassigned-recovery-card {
+  border-color: #bae6fd;
+  background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 58%, #ecfeff 100%);
+}
+
+.promo-unassigned-recovery-card .payx-pill {
+  color: #075985;
+  background: #e0f2fe;
+}
+
+.promo-recovery-card.promo-unassigned-recovery-card h3,
+.promo-unassigned-recovery-card .promo-recovery-controls label {
+  color: #0c4a6e;
+}
+
+.promo-unassigned-recovery-card .promo-recovery-controls select {
+  border-color: #7dd3fc;
+}
+
+.promo-unassigned-recovery-card .promo-recovery-warning {
+  color: #075985;
+  background: rgba(224, 242, 254, 0.72);
+  border-left-color: #0284c7;
+}
+
+.promo-class-correction-card {
+  border-color: #99f6e4;
+  background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 58%, #ecfeff 100%);
+}
+
+.promo-class-correction-card .payx-pill {
+  color: #115e59;
+  background: #ccfbf1;
+}
+
+.promo-recovery-card.promo-class-correction-card h3,
+.promo-class-correction-card .promo-correction-controls label {
+  color: #134e4a;
+}
+
+.promo-class-correction-card .promo-recovery-warning {
+  color: #115e59;
+  background: rgba(204, 251, 241, 0.72);
+  border-left-color: #0d9488;
+}
+
 .promo-recovery-card h3 {
   margin: 9px 0 0;
   color: #7c2d12;
@@ -189,6 +235,41 @@
   border-radius: 10px;
 }
 
+.promo-correction-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+  margin-top: 16px;
+}
+
+.promo-correction-controls > div {
+  min-width: 0;
+}
+
+.promo-correction-controls label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 800;
+}
+
+.promo-correction-controls select,
+.promo-correction-controls input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  color: #1f2937;
+  background: #fff;
+  border: 1px solid #5eead4;
+  border-radius: 10px;
+}
+
+.promo-correction-controls .payx-btn {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
 .promo-recovery-warning {
   margin: 12px 0 14px;
   padding: 10px 12px;
@@ -205,7 +286,12 @@
     grid-template-columns: 1fr;
   }
 
-  .promo-recovery-card .payx-btn {
+  .promo-correction-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .promo-recovery-card .payx-btn,
+  .promo-correction-controls .payx-btn {
     width: 100%;
   }
 }

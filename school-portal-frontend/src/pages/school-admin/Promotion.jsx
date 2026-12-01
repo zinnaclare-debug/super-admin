@@ -40,6 +40,19 @@ export default function Promotion() {
   const [graduatedRestoreTargetClassId, setGraduatedRestoreTargetClassId] = useState("");
   const [selectedGraduatedStudentIds, setSelectedGraduatedStudentIds] = useState([]);
   const [restoringGraduatedStudents, setRestoringGraduatedStudents] = useState(false);
+  const [unassignedStudents, setUnassignedStudents] = useState([]);
+  const [loadingUnassignedStudents, setLoadingUnassignedStudents] = useState(true);
+  const [unassignedRestoreTargetClassId, setUnassignedRestoreTargetClassId] = useState("");
+  const [selectedUnassignedStudentIds, setSelectedUnassignedStudentIds] = useState([]);
+  const [restoringUnassignedStudents, setRestoringUnassignedStudents] = useState(false);
+  const [classCorrectionStudents, setClassCorrectionStudents] = useState([]);
+  const [loadingClassCorrections, setLoadingClassCorrections] = useState(false);
+  const [hasLoadedClassCorrections, setHasLoadedClassCorrections] = useState(false);
+  const [classCorrectionSourceClassId, setClassCorrectionSourceClassId] = useState("");
+  const [classCorrectionTargetClassId, setClassCorrectionTargetClassId] = useState("");
+  const [classCorrectionSearch, setClassCorrectionSearch] = useState("");
+  const [selectedClassCorrectionStudentIds, setSelectedClassCorrectionStudentIds] = useState([]);
+  const [correctingStudentClasses, setCorrectingStudentClasses] = useState(false);
   const schoolName = useMemo(() => {
     const u = getStoredUser();
     return u?.school?.name || u?.school_name || "School";
@@ -66,6 +79,11 @@ export default function Promotion() {
   const allRestoreStudentsSelected = students.length > 0 && selectedRestoreStudentIds.length === students.length;
   const graduatedRestoreDestination = currentSessionClasses.find((classRow) => Number(classRow.id) === Number(graduatedRestoreTargetClassId)) || null;
   const allGraduatedStudentsSelected = graduatedStudents.length > 0 && selectedGraduatedStudentIds.length === graduatedStudents.length;
+  const unassignedRestoreDestination = currentSessionClasses.find((classRow) => Number(classRow.id) === Number(unassignedRestoreTargetClassId)) || null;
+  const allUnassignedStudentsSelected = unassignedStudents.length > 0 && selectedUnassignedStudentIds.length === unassignedStudents.length;
+  const classCorrectionSource = currentSessionClasses.find((classRow) => Number(classRow.id) === Number(classCorrectionSourceClassId)) || null;
+  const classCorrectionDestination = currentSessionClasses.find((classRow) => Number(classRow.id) === Number(classCorrectionTargetClassId)) || null;
+  const allClassCorrectionStudentsSelected = classCorrectionStudents.length > 0 && selectedClassCorrectionStudentIds.length === classCorrectionStudents.length;
   const loadClasses = async () => {
     setLoadingLevels(true);
     try {
@@ -120,6 +138,50 @@ export default function Promotion() {
       setGraduatedStudents([]);
     } finally {
       setLoadingGraduatedStudents(false);
+    }
+  };
+
+  const loadUnassignedStudents = async () => {
+    setLoadingUnassignedStudents(true);
+    try {
+      const res = await api.get("/api/school-admin/promotion/unassigned-students");
+      setUnassignedStudents(res.data?.data?.students || []);
+    } catch (error) {
+      alert(error?.response?.data?.message || "Failed to load students missing from the current class list.");
+      setUnassignedStudents([]);
+    } finally {
+      setLoadingUnassignedStudents(false);
+    }
+  };
+
+  const loadClassCorrectionStudents = async () => {
+    const sourceClassId = Number(classCorrectionSourceClassId) || 0;
+    const query = classCorrectionSearch.trim();
+    if (!sourceClassId && !query) {
+      setClassCorrectionStudents([]);
+      setHasLoadedClassCorrections(false);
+      alert("Choose the student's current class or search by name, email, or username first.");
+      return;
+    }
+
+    setLoadingClassCorrections(true);
+    try {
+      const response = await api.get("/api/school-admin/promotion/class-correction-students", {
+        params: {
+          ...(sourceClassId ? { source_class_id: sourceClassId } : {}),
+          ...(query ? { q: query } : {}),
+        },
+      });
+      setClassCorrectionStudents(response.data?.data?.students || []);
+      setSelectedClassCorrectionStudentIds([]);
+      setHasLoadedClassCorrections(true);
+    } catch (error) {
+      alert(error?.response?.data?.message || "Failed to load active students for class correction.");
+      setClassCorrectionStudents([]);
+      setSelectedClassCorrectionStudentIds([]);
+      setHasLoadedClassCorrections(true);
+    } finally {
+      setLoadingClassCorrections(false);
     }
   };
 
@@ -279,9 +341,92 @@ export default function Promotion() {
       setRestoringGraduatedStudents(false);
     }
   };
+
+  const toggleUnassignedStudentSelection = (studentId) => {
+    setSelectedUnassignedStudentIds((previous) => (
+      previous.includes(studentId) ? previous.filter((id) => id !== studentId) : [...previous, studentId]
+    ));
+  };
+
+  const toggleSelectAllUnassignedStudents = () => {
+    setSelectedUnassignedStudentIds(allUnassignedStudentsSelected ? [] : unassignedStudents.map((row) => row.student_id));
+  };
+
+  const restoreUnassignedStudents = async () => {
+    if (!unassignedRestoreDestination || selectedUnassignedStudentIds.length === 0) return;
+    const warning = `Restore ${selectedUnassignedStudentIds.length} selected student(s) to ${unassignedRestoreDestination.name}? This repairs only their current-session class records. It does not change account access, graduation status, or past results.`;
+    if (!window.confirm(warning)) return;
+
+    setRestoringUnassignedStudents(true);
+    try {
+      const response = await api.post("/api/school-admin/promotion/unassigned-students/restore", {
+        target_class_id: unassignedRestoreDestination.id,
+        student_ids: selectedUnassignedStudentIds,
+      });
+      alert(response.data?.message || "Selected students were restored successfully.");
+      setSelectedUnassignedStudentIds([]);
+      await Promise.all([
+        loadUnassignedStudents(),
+        loadClasses(),
+        selectedClass ? loadClassStudents(selectedClass) : Promise.resolve(),
+      ]);
+    } catch (error) {
+      alert(error?.response?.data?.message || "Unable to restore the selected students.");
+    } finally {
+      setRestoringUnassignedStudents(false);
+    }
+  };
+
+  const selectClassCorrectionSource = (value) => {
+    setClassCorrectionSourceClassId(value);
+    setClassCorrectionStudents([]);
+    setSelectedClassCorrectionStudentIds([]);
+    setHasLoadedClassCorrections(false);
+  };
+
+  const toggleClassCorrectionStudentSelection = (studentId) => {
+    setSelectedClassCorrectionStudentIds((previous) => (
+      previous.includes(studentId) ? previous.filter((id) => id !== studentId) : [...previous, studentId]
+    ));
+  };
+
+  const toggleSelectAllClassCorrectionStudents = () => {
+    setSelectedClassCorrectionStudentIds(
+      allClassCorrectionStudentsSelected ? [] : classCorrectionStudents.map((row) => row.student_id)
+    );
+  };
+
+  const correctStudentClasses = async () => {
+    if (!classCorrectionDestination || selectedClassCorrectionStudentIds.length === 0) return;
+    const sourceLabel = classCorrectionSource?.name || "their shown current class";
+    const warning = `Move ${selectedClassCorrectionStudentIds.length} selected active student(s) from ${sourceLabel} to ${classCorrectionDestination.name}? This repairs both their current-term enrollment and current-session class record. The action stops if any selected student already has marks in a different current class.`;
+    if (!window.confirm(warning)) return;
+
+    setCorrectingStudentClasses(true);
+    try {
+      const response = await api.post("/api/school-admin/promotion/class-correction-students/correct", {
+        target_class_id: classCorrectionDestination.id,
+        student_ids: selectedClassCorrectionStudentIds,
+      });
+      alert(response.data?.message || "Selected student classes were corrected successfully.");
+      setSelectedClassCorrectionStudentIds([]);
+      await Promise.all([
+        loadClassCorrectionStudents(),
+        loadClasses(),
+        loadUnassignedStudents(),
+        selectedClass ? loadClassStudents(selectedClass) : Promise.resolve(),
+      ]);
+    } catch (error) {
+      alert(error?.response?.data?.message || "Unable to correct the selected student classes.");
+    } finally {
+      setCorrectingStudentClasses(false);
+    }
+  };
+
   useEffect(() => {
     loadClasses();
     loadGraduatedStudents();
+    loadUnassignedStudents();
   }, []);
 
   return (
@@ -502,6 +647,68 @@ export default function Promotion() {
             </div>
           </section>
         ) : null}
+        <section className="payx-card promo-recovery-card promo-class-correction-card">
+          <div className="promo-selected-head">
+            <div>
+              <span className="payx-pill">Active Student Class Correction</span>
+              <h3>Move selected active students to the correct class</h3>
+              <p className="promo-selected-text">Use this when a student appears in Users as active but is shown in the wrong current class. Find the student by their current class or name, choose the correct class, then tick only the affected students.</p>
+            </div>
+            <button className="payx-btn" type="button" onClick={correctStudentClasses} disabled={!classCorrectionDestination || selectedClassCorrectionStudentIds.length === 0 || correctingStudentClasses} style={{ background: "#0f766e", borderColor: "#115e59" }}>
+              {correctingStudentClasses ? "Correcting..." : `Move ${selectedClassCorrectionStudentIds.length || ""} Student${selectedClassCorrectionStudentIds.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
+          <div className="promo-correction-controls">
+            <div>
+              <label htmlFor="class-correction-source">Student's current/wrong class</label>
+              <select id="class-correction-source" value={classCorrectionSourceClassId} onChange={(event) => selectClassCorrectionSource(event.target.value)} disabled={correctingStudentClasses}>
+                <option value="">Choose a class</option>
+                {currentSessionClasses.map((classRow) => (
+                  <option key={classRow.id} value={classRow.id}>{classRow.name} ({classRow.levelLabel})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="class-correction-target">Correct class</label>
+              <select id="class-correction-target" value={classCorrectionTargetClassId} onChange={(event) => setClassCorrectionTargetClassId(event.target.value)} disabled={correctingStudentClasses}>
+                <option value="">Choose the correct class</option>
+                {currentSessionClasses.map((classRow) => (
+                  <option key={classRow.id} value={classRow.id}>{classRow.name} ({classRow.levelLabel})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="class-correction-search">Or find a student</label>
+              <input id="class-correction-search" value={classCorrectionSearch} onChange={(event) => { setClassCorrectionSearch(event.target.value); setHasLoadedClassCorrections(false); }} onKeyDown={(event) => { if (event.key === "Enter") loadClassCorrectionStudents(); }} placeholder="Name, email, or username" disabled={correctingStudentClasses} />
+            </div>
+            <button className="payx-btn payx-btn--soft" type="button" onClick={loadClassCorrectionStudents} disabled={loadingClassCorrections || correctingStudentClasses}>
+              {loadingClassCorrections ? "Finding..." : "Find Students"}
+            </button>
+          </div>
+          <p className="promo-recovery-warning">This changes only selected active students in the current session. It reconciles the class shown in Users with the Promotion class record. Students with saved current-session marks in another class are protected and will not be moved. Students with no current class at all belong in Missing Current-Class Recovery below.</p>
+          {loadingClassCorrections ? <p className="payx-state payx-state--loading">Finding active students...</p> : null}
+          {!loadingClassCorrections && !hasLoadedClassCorrections ? <p className="payx-state">Choose the student's current class or search by name, then select Find Students.</p> : null}
+          {!loadingClassCorrections && hasLoadedClassCorrections ? (
+            <div className="payx-table-wrap">
+              <table className="payx-table">
+                <thead><tr>
+                  <th style={{ width: 60 }}><input type="checkbox" checked={allClassCorrectionStudentsSelected} onChange={toggleSelectAllClassCorrectionStudents} disabled={classCorrectionStudents.length === 0 || correctingStudentClasses} aria-label="Select all active students for class correction" /></th>
+                  <th style={{ width: 70 }}>S/N</th><th>Student</th><th>Current Class</th><th>Class Record</th>
+                </tr></thead>
+                <tbody>
+                  {classCorrectionStudents.map((row) => <tr key={`class-correction-${row.student_id}`}>
+                    <td><input type="checkbox" checked={selectedClassCorrectionStudentIds.includes(row.student_id)} onChange={() => toggleClassCorrectionStudentSelection(row.student_id)} disabled={correctingStudentClasses} aria-label={`Select ${row.name} for class correction`} /></td>
+                    <td>{row.sn}</td>
+                    <td><strong>{row.name}</strong><br /><small>{row.email || "-"}</small></td>
+                    <td><strong>{row.current_class?.name || "-"}</strong><br /><small>{row.current_class?.source || "-"}</small></td>
+                    <td>{row.class_record?.name ? `${row.class_record.name} (${prettyLevel(row.class_record.level)})` : "Missing"}</td>
+                  </tr>)}
+                  {classCorrectionStudents.length === 0 ? <tr><td colSpan="5">No active students matched that class or search.</td></tr> : null}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </section>
         <section className="payx-card promo-recovery-card promo-graduated-recovery-card">
           <div className="promo-selected-head">
             <div>
@@ -536,6 +743,44 @@ export default function Promotion() {
                   <td>{row.sn}</td><td>{row.name}</td><td>{row.last_class?.name || row.education_level || "-"}</td><td>{row.graduation_session || "-"}</td>
                 </tr>)}
                 {!loadingGraduatedStudents && graduatedStudents.length === 0 ? <tr><td colSpan="5">No students are currently marked as graduated.</td></tr> : null}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section className="payx-card promo-recovery-card promo-unassigned-recovery-card">
+          <div className="promo-selected-head">
+            <div>
+              <span className="payx-pill">Missing Current-Class Recovery</span>
+              <h3>Restore students missing from Promotion</h3>
+              <p className="promo-selected-text">Students appear here when they are visible in Users but do not have a current-session class record, so they cannot appear under any normal Promotion class. Choose their correct class and tick only the students you want to repair.</p>
+            </div>
+            <button className="payx-btn" type="button" onClick={restoreUnassignedStudents} disabled={!unassignedRestoreDestination || selectedUnassignedStudentIds.length === 0 || restoringUnassignedStudents} style={{ background: "#0369a1", borderColor: "#075985" }}>
+              {restoringUnassignedStudents ? "Restoring..." : `Restore ${selectedUnassignedStudentIds.length || ""} Student${selectedUnassignedStudentIds.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
+          <div className="promo-recovery-controls">
+            <label htmlFor="unassigned-restore-target-class">Restore selected students to</label>
+            <select id="unassigned-restore-target-class" value={unassignedRestoreTargetClassId} onChange={(event) => setUnassignedRestoreTargetClassId(event.target.value)} disabled={restoringUnassignedStudents || loadingUnassignedStudents}>
+              <option value="">Choose the correct current class</option>
+              {currentSessionClasses.map((classRow) => (
+                <option key={classRow.id} value={classRow.id}>{classRow.name} ({classRow.levelLabel})</option>
+              ))}
+            </select>
+          </div>
+          <p className="promo-recovery-warning">This recovery changes only the selected students' current-session class records. It will stop if a selected student has marks in another current class, protecting result history. Genuine graduates stay in Graduation Recovery.</p>
+          <div className="payx-table-wrap">
+            <table className="payx-table">
+              <thead><tr>
+                <th style={{ width: 60 }}><input type="checkbox" checked={allUnassignedStudentsSelected} onChange={toggleSelectAllUnassignedStudents} disabled={unassignedStudents.length === 0 || loadingUnassignedStudents || restoringUnassignedStudents} aria-label="Select all missing students for class recovery" /></th>
+                <th style={{ width: 70 }}>S/N</th><th>Name</th><th>Last Known Class</th><th>Current Enrollment</th><th>Account</th>
+              </tr></thead>
+              <tbody>
+                {loadingUnassignedStudents ? <tr><td colSpan="6">Loading students missing from current classes...</td></tr> : null}
+                {!loadingUnassignedStudents && unassignedStudents.map((row) => <tr key={`unassigned-restore-${row.student_id}`}>
+                  <td><input type="checkbox" checked={selectedUnassignedStudentIds.includes(row.student_id)} onChange={() => toggleUnassignedStudentSelection(row.student_id)} disabled={restoringUnassignedStudents} aria-label={`Select ${row.name} for missing class recovery`} /></td>
+                  <td>{row.sn}</td><td>{row.name}</td><td>{row.last_class?.name || row.education_level || "-"}</td><td>{row.current_enrollment?.name || "None"}</td><td>{row.account_status}</td>
+                </tr>)}
+                {!loadingUnassignedStudents && unassignedStudents.length === 0 ? <tr><td colSpan="6">Every non-graduated student has a current-session class record.</td></tr> : null}
               </tbody>
             </table>
           </div>

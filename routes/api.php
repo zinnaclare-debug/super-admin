@@ -386,6 +386,14 @@ Route::patch('/school-admin/entrance-exam/applications/{application}/status', [S
         ->middleware('feature:academic_session');
     Route::post('/school-admin/promotion/graduated-students/restore', [PromotionController::class, 'restoreGraduatedStudents'])
         ->middleware('feature:academic_session');
+    Route::get('/school-admin/promotion/unassigned-students', [PromotionController::class, 'unassignedStudents'])
+        ->middleware('feature:academic_session');
+    Route::post('/school-admin/promotion/unassigned-students/restore', [PromotionController::class, 'restoreUnassignedStudents'])
+        ->middleware('feature:academic_session');
+    Route::get('/school-admin/promotion/class-correction-students', [PromotionController::class, 'classCorrectionStudents'])
+        ->middleware('feature:academic_session');
+    Route::post('/school-admin/promotion/class-correction-students/correct', [PromotionController::class, 'correctStudentClasses'])
+        ->middleware('feature:academic_session');
     Route::get('/school-admin/promotion/classes/{class}/students', [PromotionController::class, 'classStudents'])
         ->middleware('feature:academic_session');
     Route::post('/school-admin/promotion/classes/{class}/students/{student}/demote', [PromotionController::class, 'demote'])
