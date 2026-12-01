@@ -594,7 +594,7 @@ export default function StudentReport() {
           {resultEntry ? (
             <div className="student-report-result-card">
               <p className="student-report-result-head">
-                {resultEntry.term?.name || "-"}{resultEntry.result_type === "cumulative" ? " Cumulative" : ""} | {resultEntry.class?.name || "-"} | Average: {formatMaybeNumber(resultEntry.summary?.average_score)} | Grade: {asDash(resultEntry.summary?.overall_grade)}
+                {resultEntry.term?.name || "-"}{resultEntry.result_type === "cumulative" ? " Cumulative" : ""} | {resultEntry.class?.name || "-"}{resultEntryCommentsOnly ? "" : ` | Average: ${formatMaybeNumber(resultEntry.summary?.average_score)} | Grade: ${asDash(resultEntry.summary?.overall_grade)}`}
               </p>
 
 

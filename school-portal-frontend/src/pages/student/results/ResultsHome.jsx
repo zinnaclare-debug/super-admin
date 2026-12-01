@@ -434,6 +434,17 @@ export default function StudentResultsHome() {
           </div>
         ) : null}
 
+        {commentsOnly && (results[0]?.behaviour_traits || []).length > 0 ? (
+          <div className="rs-cards" style={{ marginTop: 14 }}>
+            {results[0].behaviour_traits.map((trait) => (
+              <div key={trait.label} className="rs-card-btn" style={{ cursor: "default" }}>
+                <h3 className="rs-card-title">{trait.label}</h3>
+                <p className="rs-card-meta">{trait.value || "-"}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         {loadingResults ? (
           <p className="rs-state rs-state--loading" style={{ marginTop: 10 }}>Loading results...</p>
         ) : (

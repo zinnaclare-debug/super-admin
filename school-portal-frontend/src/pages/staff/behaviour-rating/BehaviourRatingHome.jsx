@@ -108,12 +108,13 @@ export default function BehaviourRatingHome() {
             <span className="bvr-pill">Staff Behaviour Rating</span>
             <h2>Rate classroom behaviour with structure and speed</h2>
             <p className="bvr-subtitle">
-              Rate each behaviour criterion using the school-selected format. Existing ratings retain their original number or letter format. Comments-only classes use their Assessment Sheet on the Results page instead.
+              Rate each behaviour criterion using the school-selected format. Existing ratings retain their original number or letter format. Comments-only classes can also record learning-area observations on the same assessment sheet.
             </p>
             <div className="bvr-metrics">
               <span>{loading ? "Loading..." : `${students.length} student${students.length === 1 ? "" : "s"}`}</span>
-              <span>{commentsOnly ? `${commentOnlyCriteria.length} learning areas` : `${criteria.length} behaviour criteria`}</span>
-              {!commentsOnly ? <span>{ratingFormat === "letter" ? "Letter entry (E-A)" : "Number entry (1-5)"}</span> : null}
+              <span>{criteria.length} behaviour criteria</span>
+              {commentsOnly ? <span>{commentOnlyCriteria.length} learning areas</span> : null}
+              <span>{ratingFormat === "letter" ? "Letter entry (E-A)" : "Number entry (1-5)"}</span>
             </div>
           </div>
 
@@ -163,8 +164,7 @@ export default function BehaviourRatingHome() {
           </div>
         </section>
 
-        {!commentsOnly ? (
-          <section className="bvr-panel">
+        <section className="bvr-panel">
             {loading ? (
               <p className="bvr-state bvr-state--loading">Loading behaviour rating...</p>
             ) : (
@@ -240,8 +240,7 @@ export default function BehaviourRatingHome() {
                 </table>
               </div>
             )}
-          </section>
-        ) : null}
+        </section>
 
         {commentsOnly ? (
           <section className="bvr-panel bvr-observation-panel">
@@ -293,7 +292,7 @@ export default function BehaviourRatingHome() {
 
         <section className="bvr-panel">
           <button className="bvr-btn" onClick={save} disabled={saving || loading || !classId || !termId}>
-            {saving ? "Saving..." : commentsOnly ? "Save Assessment Observations" : "Save Behaviour Ratings"}
+            {saving ? "Saving..." : commentsOnly ? "Save Assessment Sheet" : "Save Behaviour Ratings"}
           </button>
         </section>
       </div>

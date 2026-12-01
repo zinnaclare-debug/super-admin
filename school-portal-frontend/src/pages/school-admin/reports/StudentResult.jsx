@@ -392,8 +392,7 @@ export default function StudentResult() {
 
               <span className="rs-meta" style={{ marginTop: 0 }}>
                 <span>{entry.class?.name || "-"}</span>
-                <span>Average: {formatMaybeNumber(entry.summary?.average_score)}</span>
-                <span>Grade: {entry.summary?.overall_grade || "-"}</span>
+                {!entryCommentsOnly ? <><span>Average: {formatMaybeNumber(entry.summary?.average_score)}</span><span>Grade: {entry.summary?.overall_grade || "-"}</span></> : null}
               </span>
             </div>
 

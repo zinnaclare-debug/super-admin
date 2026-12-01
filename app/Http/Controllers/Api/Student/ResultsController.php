@@ -522,10 +522,14 @@ class ResultsController extends Controller
         }
 
         $assessmentSchema = $this->assessmentSchemaForClass($schoolId, $classId);
+        $commentsOnly = (bool) ($assessmentSchema['comments_only'] ?? false);
         $rows = $resultType === self::RESULT_TYPE_CUMULATIVE
             ? $this->cumulativeSubjectRows($schoolId, $classId, $session, $term, (int) $student->id)
             : $this->subjectRows($schoolId, $classId, $termId, (int) $student->id);
         $resultTemplate = $this->resultPdfTemplateForSchool($school, $resultType, $term);
+        if ($commentsOnly) {
+            $resultTemplate['layout'] = 'comments_only';
+        }
         $rows = $this->addThirdTermPreviousTotalsToRows(
             $schoolId,
             $classId,
@@ -543,7 +547,24 @@ class ResultsController extends Controller
             ->where('term_id', $termId)
             ->where('student_id', (int) $student->id)
             ->first(['comment']);
-        $classTeacherComment = trim((string) ($attendance?->comment ?? ''));
+        $behaviour = StudentBehaviourRating::query()
+            ->where('school_id', $schoolId)
+            ->where('class_id', $classId)
+            ->where('term_id', $termId)
+            ->where('student_id', (int) $student->id)
+            ->first();
+        $behaviourTraits = $this->behaviourTraitsFromRating(
+            $behaviour,
+            $school?->behaviour_schema,
+            $school?->behaviour_rating_format
+        );
+        $classTeacherComment = trim((string) ($behaviour?->teacher_comment ?? ''));
+        if ($classTeacherComment === '') {
+            $classTeacherComment = trim((string) ($attendance?->comment ?? ''));
+        }
+        if ($classTeacherComment === '' && $commentsOnly) {
+            $classTeacherComment = $this->defaultCommentsOnlyTeacherComment();
+        }
 
         return response()->json([
             'data' => $rows,
@@ -552,6 +573,7 @@ class ResultsController extends Controller
             'result_type' => $resultType,
             'supports_cumulative' => $this->termSupportsCumulative($term),
             'class_teacher_comment' => $classTeacherComment !== '' ? $classTeacherComment : null,
+            'behaviour_traits' => $behaviourTraits,
         ]);
     }
     // GET /api/student/results/download?class_id=1&term_id=2
@@ -1021,10 +1043,14 @@ class ResultsController extends Controller
         }
 
         $assessmentSchema = $this->assessmentSchemaForClass($schoolId, (int) $class->id);
+        $commentsOnly = (bool) ($assessmentSchema['comments_only'] ?? false);
         $rows = $resultType === self::RESULT_TYPE_CUMULATIVE
             ? $this->cumulativeSubjectRows($schoolId, (int) $class->id, $session, $term, (int) $student->id)
             : $this->subjectRows($schoolId, (int) $class->id, (int) $term->id, (int) $student->id);
         $resultTemplate = $this->resultPdfTemplateForSchool($school, $resultType, $term);
+        if ($commentsOnly) {
+            $resultTemplate['layout'] = 'comments_only';
+        }
         $rows = $this->addThirdTermPreviousTotalsToRows(
             $schoolId,
             (int) $class->id,
@@ -1042,6 +1068,11 @@ class ResultsController extends Controller
         $totalScore = $summary['total_score'];
         $averageScore = $summary['average_score'];
         $overallGrade = $summary['overall_grade'];
+        if ($commentsOnly) {
+            $totalScore = null;
+            $averageScore = null;
+            $overallGrade = '-';
+        }
 
         $behaviour = StudentBehaviourRating::where('school_id', $schoolId)
             ->where('class_id', (int) $class->id)
@@ -1055,11 +1086,16 @@ class ResultsController extends Controller
             ->where('student_id', (int) $student->id)
             ->first();
 
-        $teacherComment = (string) ($attendance?->comment ?? '');
+        $teacherComment = trim((string) ($behaviour?->teacher_comment ?? ''));
         if ($teacherComment === '') {
-            $teacherComment = $overallGrade !== '-'
+            $teacherComment = trim((string) ($attendance?->comment ?? ''));
+        }
+        if ($teacherComment === '') {
+            $teacherComment = $commentsOnly
+                ? $this->defaultCommentsOnlyTeacherComment()
+                : ($overallGrade !== '-'
                 ? $this->defaultTeacherComment((float) $averageScore)
-                : 'No graded subject available yet.';
+                : 'No graded subject available yet.');
         }
 
         $behaviourTraits = $this->behaviourTraitsFromRating(
@@ -1096,14 +1132,15 @@ class ResultsController extends Controller
                 ],
                 'summary' => [
                     'subjects_count' => count($rows),
-                    'graded_subjects_count' => $summary['graded_subjects_count'],
+                    'graded_subjects_count' => $commentsOnly ? 0 : $summary['graded_subjects_count'],
                     'total_score' => $totalScore,
-                    'average_score' => $summary['graded_subjects_count'] > 0 ? $averageScore : null,
+                    'average_score' => $commentsOnly || $summary['graded_subjects_count'] === 0 ? null : $averageScore,
                     'overall_grade' => $overallGrade,
                 ],
                 'result_type' => $resultType,
                 'supports_cumulative' => $this->termSupportsCumulative($term),
                 'teacher_comment' => $teacherComment,
+                'school_head_comment' => $commentsOnly ? $this->defaultCommentsOnlyHeadComment() : null,
                 'behaviour_summary' => $behaviourSummary,
                 'behaviour_traits' => $behaviourTraits,
                 'rows' => $rows,
@@ -1257,6 +1294,7 @@ class ResultsController extends Controller
         @ini_set('memory_limit', '512M');
 
         $assessmentSchema = $this->assessmentSchemaForClass($schoolId, $classId);
+        $commentsOnly = (bool) ($assessmentSchema['comments_only'] ?? false);
         $rows = $resultType === self::RESULT_TYPE_CUMULATIVE
             ? $this->cumulativeSubjectRows($schoolId, $classId, $session, $term, (int) $student->id)
             : $this->subjectRows($schoolId, $classId, $termId, (int) $student->id);
@@ -1310,8 +1348,17 @@ class ResultsController extends Controller
         $averageScore = $summary['average_score'];
         $overallGrade = $summary['overall_grade'];
         $averageDisplay = $summary['average_display'];
+        if ($commentsOnly) {
+            $totalScore = null;
+            $averageScore = null;
+            $averageDisplay = '-';
+            $overallGrade = '-';
+        }
         $showResultPosition = (bool) ($schoolWebsiteContent['show_result_position'] ?? true)
             && (bool) ($resultTemplate['show_result_position'] ?? true);
+        if ($commentsOnly) {
+            $showResultPosition = false;
+        }
         $classPositionStats = $resultType === self::RESULT_TYPE_CUMULATIVE
             ? $this->buildCumulativeClassPositionStats($schoolId, $classId, $session, $term)
             : $this->buildClassPositionStats($schoolId, $classId, $termId);
@@ -1321,15 +1368,22 @@ class ResultsController extends Controller
             ? (string) $classPosition
             : '-';
 
-        $teacherComment = (string) ($attendance?->comment ?? '');
+        $teacherComment = trim((string) ($behaviour?->teacher_comment ?? ''));
         if ($teacherComment === '') {
-            $teacherComment = $overallGrade !== '-'
-                ? $this->defaultTeacherComment((float) $averageScore)
-                : 'No graded subject available yet.';
+            $teacherComment = trim((string) ($attendance?->comment ?? ''));
         }
-        $schoolHeadComment = $overallGrade !== '-'
+        if ($teacherComment === '') {
+            $teacherComment = $commentsOnly
+                ? $this->defaultCommentsOnlyTeacherComment()
+                : ($overallGrade !== '-'
+                ? $this->defaultTeacherComment((float) $averageScore)
+                : 'No graded subject available yet.');
+        }
+        $schoolHeadComment = $commentsOnly
+            ? $this->defaultCommentsOnlyHeadComment()
+            : ($overallGrade !== '-'
             ? $this->defaultHeadComment((float) $averageScore)
-            : 'No graded subject available yet.';
+            : 'No graded subject available yet.');
 
         $behaviourTraits = $resultType === self::RESULT_TYPE_CUMULATIVE
             ? $this->cumulativeBehaviourTraits(
@@ -2468,6 +2522,16 @@ class ResultsController extends Controller
             $score >= 30 => 'Significant improvement is required. Parents and teachers should monitor closely.',
             default => 'Performance is below expectation. Immediate academic support is required.',
         };
+    }
+
+    private function defaultCommentsOnlyTeacherComment(): string
+    {
+        return 'The learner is developing steadily across the learning areas. Continued encouragement will support further progress.';
+    }
+
+    private function defaultCommentsOnlyHeadComment(): string
+    {
+        return 'The learner is making positive progress and showing good development. Keep encouraging this excellent effort.';
     }
 
     private function studentPhotoDataUri(?string $storagePath): ?string

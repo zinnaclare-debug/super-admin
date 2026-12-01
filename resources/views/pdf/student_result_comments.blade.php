@@ -9,7 +9,6 @@
     $daysPresent = (int) ($attendance?->days_present ?? 0);
     $schoolDays = (int) ($attendanceSetting?->total_school_days ?? 0);
     $showAttendance = (bool) ($template['show_attendance'] ?? true);
-    $showPosition = (bool) ($showResultPosition ?? true);
     $nextTerm = '-';
     if (!empty($nextTermBeginDate)) {
         try { $nextTerm = \Carbon\Carbon::parse($nextTermBeginDate)->format('j M Y'); } catch (\Throwable $error) { $nextTerm = '-'; }
@@ -24,10 +23,8 @@
 <table class="info">
 <tr><th>NAME</th><td>{{ strtoupper($studentUser?->name ?? '-') }}</td><th>CLASS</th><td>{{ strtoupper($class?->name ?? '-') }}</td></tr>
 <tr><th>SERIAL NO.</th><td>{{ strtoupper($studentUser?->username ?? '-') }}</td><th>NEXT TERM BEGINS</th><td>{{ $nextTerm }}</td></tr>
-<tr><th>GENDER</th><td>{{ strtoupper($student?->sex ?? '-') }}</td><th>AVERAGE</th><td>{{ $averageDisplay ?? number_format((float) ($averageScore ?? 0), 2) }}</td></tr>
-@if($showPosition)<tr><th>POSITION</th><td colspan="3">{{ $classPositionDisplay ?? '-' }}</td></tr>@endif
+<tr><th>GENDER</th><td>{{ strtoupper($student?->sex ?? '-') }}</td><th>TERM</th><td>{{ strtoupper($term?->name ?? '-') }}</td></tr>
 <tr><th>{{ $showAttendance ? 'ATTENDANCE' : 'TERM' }}</th><td>{{ $showAttendance ? ($daysPresent . '/' . $schoolDays) : strtoupper($term?->name ?? '-') }}</td><th>TOTAL STUDENTS</th><td>{{ $classSize ?? '-' }}</td></tr>
-<tr><th>TOTAL OBTAINED</th><td>{{ $totalScore ?? '-' }}</td><th>TOTAL OBTAINABLE</th><td>{{ max(1, count($rows ?? [])) * 100 }}</td></tr>
 </table>
 <table class="areas"><thead><tr><th>LEARNING AREA</th><th>TEACHER'S OBSERVATION</th></tr></thead><tbody>@forelse($rows as $row)<tr><td>{{ strtoupper($row['subject_name'] ?? '-') }}</td><td class="observation">{{ strtoupper($row['teacher_comment'] ?? $row['remark'] ?? 'Developing steadily in this learning area.') }}</td></tr>@empty<tr><td colspan="2" class="center">No learning-area records found.</td></tr>@endforelse</tbody></table>
 <div class="section"><div class="section-title">DEVELOPMENTAL OBSERVATION</div><table class="traits">@forelse(collect($behaviourTraits ?? [])->chunk(5) as $traitChunk)<tr>@foreach($traitChunk as $trait)<th>{{ strtoupper($trait['label'] ?? '') }}</th><td>{{ $trait['value'] ?? '-' }}</td>@endforeach</tr>@empty<tr><td class="center">No behavioural observation recorded.</td></tr>@endforelse</table></div>
