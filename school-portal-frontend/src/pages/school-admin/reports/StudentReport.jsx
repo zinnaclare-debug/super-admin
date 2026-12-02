@@ -603,7 +603,7 @@ export default function StudentReport() {
                 <div className="student-report-note-box student-report-note-box--tall">{resultEntry.teacher_comment || "-"}</div>
               </div>
 
-              {(resultEntry.behaviour_traits || []).length > 0 ? (
+              {(resultEntry.behaviour_traits || []).length > 0 && (!resultEntryCommentsOnly || resultEntry.result_template?.show_comments_only_behaviour !== false) ? (
                 <div className="student-report-trait-grid">
                   {(resultEntry.behaviour_traits || []).map((trait) => (
                     <div key={trait.label} className="student-report-trait-card">

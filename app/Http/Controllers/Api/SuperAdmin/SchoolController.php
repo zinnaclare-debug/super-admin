@@ -813,6 +813,7 @@ class SchoolController extends Controller
             'show_watermark' => 'nullable|boolean',
             'show_attendance' => 'nullable|boolean',
             'show_behaviour' => 'nullable|boolean',
+            'show_comments_only_behaviour' => 'nullable|boolean',
             'show_signature' => 'nullable|boolean',
             'show_result_position' => 'nullable|boolean',
             'third_term' => 'nullable|array',

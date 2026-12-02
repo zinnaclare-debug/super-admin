@@ -558,6 +558,9 @@ class ResultsController extends Controller
             $school?->behaviour_schema,
             $school?->behaviour_rating_format
         );
+        if ($commentsOnly && !((bool) ($resultTemplate['show_comments_only_behaviour'] ?? true))) {
+            $behaviourTraits = [];
+        }
         $classTeacherComment = trim((string) ($behaviour?->teacher_comment ?? ''));
         if ($classTeacherComment === '') {
             $classTeacherComment = trim((string) ($attendance?->comment ?? ''));
@@ -1103,6 +1106,9 @@ class ResultsController extends Controller
             $school?->behaviour_schema,
             $school?->behaviour_rating_format
         );
+        if ($commentsOnly && !((bool) ($resultTemplate['show_comments_only_behaviour'] ?? true))) {
+            $behaviourTraits = [];
+        }
 
         $behaviourSummary = collect($behaviourTraits)
             ->map(function (array $trait) {
@@ -1399,6 +1405,9 @@ class ResultsController extends Controller
                 $school?->behaviour_schema,
                 $school?->behaviour_rating_format
             );
+        if ($commentsOnly && !((bool) ($resultTemplate['show_comments_only_behaviour'] ?? true))) {
+            $behaviourTraits = [];
+        }
 
         $viewData = [
             'school' => $school,
@@ -2625,6 +2634,8 @@ class ResultsController extends Controller
         $studentPhotoDataUri = (string) data_get($viewData, 'studentPhotoDataUri', '');
         $headSignatureDataUri = (string) data_get($viewData, 'headSignatureDataUri', '');
         $behaviourTraits = (array) data_get($viewData, 'behaviourTraits', []);
+        $commentsOnly = (bool) data_get($viewData, 'assessmentSchema.comments_only', false);
+        $showBehaviour = !$commentsOnly || (bool) data_get($viewData, 'resultTemplate.show_comments_only_behaviour', true);
         $headName = strtoupper((string) data_get($viewData, 'school.head_of_school_name', '-'));
         $isCumulative = (bool) data_get($viewData, 'isCumulativeResult', data_get($viewData, 'resultType') === self::RESULT_TYPE_CUMULATIVE);
         $timesPresent = (int) data_get($viewData, 'attendance.days_present', 0);
@@ -2772,7 +2783,7 @@ class ResultsController extends Controller
         $behaviourKey = BehaviourSchema::displayKey($behaviourRatingFormat);
         $behaviourCellsPerRow = 5;
         $behaviourRowsHtml = '';
-        $behaviourChunks = collect($behaviourTraits)->values()->chunk($behaviourCellsPerRow);
+        $behaviourChunks = $showBehaviour ? collect($behaviourTraits)->values()->chunk($behaviourCellsPerRow) : collect();
         if ($behaviourChunks->isEmpty()) {
             $behaviourChunks = collect([collect()]);
         }
@@ -2816,12 +2827,14 @@ class ResultsController extends Controller
         $gradeReferenceHtml = $isClassic
             ? '<table class="meta"><tr><th style="width:18%;">GRADES / KEY RATING</th><td style="width:82%;font-weight:600;">'
                 . '<strong>GRADES:</strong> ' . e(GradingSchema::displayKey(data_get($viewData, 'school.grading_schema')))
-                . '<br><strong>KEY RATING:</strong> ' . e($behaviourKey)
+                . ($showBehaviour ? '<br><strong>KEY RATING:</strong> ' . e($behaviourKey) : '')
                 . '</td></tr></table>'
             : '<table class="meta"><tr><th style="width:18%;">GRADES</th>'
                 . '<td style="width:82%;">' . e(GradingSchema::displayKey(data_get($viewData, 'school.grading_schema'))) . '</td></tr></table>'
-                . '<table class="meta" style="margin-top:0;"><tr><th style="width:18%;">KEY RATING</th>'
-                . '<td style="width:82%;">' . e($behaviourKey) . '</td></tr></table>';
+                . ($showBehaviour
+                    ? '<table class="meta" style="margin-top:0;"><tr><th style="width:18%;">KEY RATING</th>'
+                        . '<td style="width:82%;">' . e($behaviourKey) . '</td></tr></table>'
+                    : '');
         $classTeacherFooterHtml = '<table class="info-box"><tr><th>Class Teacher Name</th><td>' . e($classTeacherName) . '</td></tr></table>';
         $classTeacherFooterHtml .= '<table class="info-box"><tr><th>Class Teacher Comment</th><td>' . e($teacherComment) . '</td></tr></table>';
         $studentPhotoBlock = $studentPhotoDataUri !== ''

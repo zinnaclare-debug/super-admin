@@ -437,7 +437,7 @@ export default function StudentResultsHome() {
           </div>
         ) : null}
 
-        {commentsOnly && behaviourTraits.length > 0 ? (
+        {commentsOnly && resultTemplate?.show_comments_only_behaviour !== false && behaviourTraits.length > 0 ? (
           <div className="rs-cards" style={{ marginTop: 14 }}>
             {behaviourTraits.map((trait) => (
               <div key={trait.label} className="rs-card-btn" style={{ cursor: "default" }}>

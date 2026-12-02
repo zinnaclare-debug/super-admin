@@ -68,6 +68,7 @@ const DEFAULT_RESULT_TEMPLATE = {
   show_watermark: true,
   show_attendance: true,
   show_behaviour: true,
+  show_comments_only_behaviour: true,
   show_signature: true,
   show_result_position: true,
   third_term: {
@@ -1271,6 +1272,7 @@ export default function SchoolInformation() {
                 ["show_watermark", "Use school logo as watermark"],
                 ["show_attendance", "Show attendance"],
                 ["show_behaviour", "Show behaviour rating"],
+                ["show_comments_only_behaviour", "Show developmental observation for comment-only results"],
                 ["show_signature", "Show head signature"],
                 ["show_result_position", "Show class position"],
               ].map(([key, label]) => (

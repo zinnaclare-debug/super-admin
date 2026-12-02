@@ -402,7 +402,7 @@ export default function StudentResult() {
                 <p className="rs-card-meta">{entry.teacher_comment || "-"}</p>
               </div>
 
-              {(entry.behaviour_traits || []).map((trait) => (
+              {entryCommentsOnly && entry.result_template?.show_comments_only_behaviour === false ? null : (entry.behaviour_traits || []).map((trait) => (
                 <div key={trait.label} className="rs-card-btn" style={{ cursor: "default" }}>
                   <h3 className="rs-card-title">{trait.label}</h3>
                   <p className="rs-card-meta">{displayBehaviourValue(trait)}</p>

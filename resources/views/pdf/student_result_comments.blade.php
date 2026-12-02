@@ -9,6 +9,7 @@
     $daysPresent = (int) ($attendance?->days_present ?? 0);
     $schoolDays = (int) ($attendanceSetting?->total_school_days ?? 0);
     $showAttendance = (bool) ($template['show_attendance'] ?? true);
+    $showBehaviour = (bool) ($template['show_comments_only_behaviour'] ?? true);
     $nextTerm = '-';
     if (!empty($nextTermBeginDate)) {
         try { $nextTerm = \Carbon\Carbon::parse($nextTermBeginDate)->format('j M Y'); } catch (\Throwable $error) { $nextTerm = '-'; }
@@ -27,7 +28,7 @@
 <tr><th>{{ $showAttendance ? 'ATTENDANCE' : 'TERM' }}</th><td>{{ $showAttendance ? ($daysPresent . '/' . $schoolDays) : strtoupper($term?->name ?? '-') }}</td><th>TOTAL STUDENTS</th><td>{{ $classSize ?? '-' }}</td></tr>
 </table>
 <table class="areas"><thead><tr><th>LEARNING AREA</th><th>TEACHER'S OBSERVATION</th></tr></thead><tbody>@forelse($rows as $row)<tr><td>{{ strtoupper($row['subject_name'] ?? '-') }}</td><td class="observation">{{ strtoupper($row['teacher_comment'] ?? $row['remark'] ?? 'Developing steadily in this learning area.') }}</td></tr>@empty<tr><td colspan="2" class="center">No learning-area records found.</td></tr>@endforelse</tbody></table>
-<div class="section"><div class="section-title">DEVELOPMENTAL OBSERVATION</div><table class="traits">@forelse(collect($behaviourTraits ?? [])->chunk(5) as $traitChunk)<tr>@foreach($traitChunk as $trait)<th>{{ strtoupper($trait['label'] ?? '') }}</th><td>{{ $trait['value'] ?? '-' }}</td>@endforeach</tr>@empty<tr><td class="center">No behavioural observation recorded.</td></tr>@endforelse</table></div>
+@if($showBehaviour)<div class="section"><div class="section-title">DEVELOPMENTAL OBSERVATION</div><table class="traits">@forelse(collect($behaviourTraits ?? [])->chunk(5) as $traitChunk)<tr>@foreach($traitChunk as $trait)<th>{{ strtoupper($trait['label'] ?? '') }}</th><td>{{ $trait['value'] ?? '-' }}</td>@endforeach</tr>@empty<tr><td class="center">No behavioural observation recorded.</td></tr>@endforelse</table></div>@endif
 <div class="section"><div class="section-title">TEACHER AND HEAD OF SCHOOL COMMENTS</div><table class="comments"><tr><td><div class="comment-box"><strong>CLASS TEACHER: {{ strtoupper($classTeacher?->name ?? '-') }}</strong><br>{{ strtoupper($teacherComment ?? '-') }}</div></td><td><div class="comment-box"><strong>HEAD OF SCHOOL: {{ strtoupper($school?->head_of_school_name ?? '-') }}</strong><br>{{ strtoupper($schoolHeadComment ?? '-') }}</div></td></tr></table></div>
 <table class="sign"><tr><td>@if($showSignature && $headSignatureDataUri)<img class="signature" src="{{ $headSignatureDataUri }}">@endif<div class="line"></div>Head of School's Signature</td></tr></table>
 </div></body></html>
