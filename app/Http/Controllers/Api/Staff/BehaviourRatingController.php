@@ -171,28 +171,18 @@ class BehaviourRatingController extends Controller
       return response()->json(['data' => null, 'message' => 'No terms found for current session'], 422);
     }
 
-    $enrollmentsQuery = Enrollment::query()
-      ->where('class_id', $ctx['class']->id)
-      ->where('term_id', $ctx['term']->id)
-      ->when(Schema::hasColumn('enrollments', 'school_id'), function ($q) use ($schoolId) {
-        $q->where('school_id', $schoolId);
-      })
-      ->join('students', 'students.id', '=', 'enrollments.student_id')
-      ->join('users', 'users.id', '=', 'students.user_id')
-      ->orderBy('users.name');
-
-    if (
-      !$this->hasDirectClassAccess($ctx, (int) $ctx['class']->id)
-      && Schema::hasColumn('enrollments', 'department_id')
-    ) {
-      $departmentIds = $this->departmentScopeForClass($ctx, (int) $ctx['class']->id);
-      if (empty($departmentIds)) {
-        return response()->json(['data' => null, 'message' => 'Only class teachers can access behaviour rating'], 403);
-      }
-      $enrollmentsQuery->whereIn('enrollments.department_id', $departmentIds);
+    $studentIds = $this->eligibleStudentIds($schoolId, $ctx);
+    if ($studentIds === null) {
+      return response()->json(['data' => null, 'message' => 'Only class teachers can access behaviour rating'], 403);
     }
 
-    $enrollments = $enrollmentsQuery->get([
+    $enrollments = Student::query()
+      ->join('users', 'users.id', '=', 'students.user_id')
+      ->where('students.school_id', $schoolId)
+      ->where('users.school_id', $schoolId)
+      ->whereIn('students.id', $studentIds)
+      ->orderBy('users.name')
+      ->get([
       'students.id as student_id',
       'users.name as student_name',
     ]);
@@ -270,28 +260,10 @@ class BehaviourRatingController extends Controller
       return response()->json(['message' => 'Invalid term'], 422);
     }
 
-    $validStudentIdsQuery = Enrollment::query()
-      ->where('class_id', $ctx['class']->id)
-      ->where('term_id', $ctx['term']->id)
-      ->when(Schema::hasColumn('enrollments', 'school_id'), function ($q) use ($schoolId) {
-        $q->where('school_id', $schoolId);
-      });
-
-    if (
-      !$this->hasDirectClassAccess($ctx, (int) $ctx['class']->id)
-      && Schema::hasColumn('enrollments', 'department_id')
-    ) {
-      $departmentIds = $this->departmentScopeForClass($ctx, (int) $ctx['class']->id);
-      if (empty($departmentIds)) {
-        return response()->json(['message' => 'Only class teachers can save behaviour ratings'], 403);
-      }
-      $validStudentIdsQuery->whereIn('department_id', $departmentIds);
+    $validStudentIds = $this->eligibleStudentIds($schoolId, $ctx);
+    if ($validStudentIds === null) {
+      return response()->json(['message' => 'Only class teachers can save behaviour ratings'], 403);
     }
-
-    $validStudentIds = $validStudentIdsQuery
-      ->pluck('student_id')
-      ->map(fn($id) => (int)$id)
-      ->toArray();
     $validSet = array_flip($validStudentIds);
 
     $school = School::find($schoolId);
@@ -334,5 +306,53 @@ class BehaviourRatingController extends Controller
     });
 
     return response()->json(['message' => 'Behaviour ratings saved']);
+  }
+
+  /**
+   * Use the same current-session membership fallback as Users recovery. Some
+   * repaired students have a class_students row before every term enrollment
+   * has been rebuilt, and they must still be visible to their class teacher.
+   */
+  private function eligibleStudentIds(int $schoolId, array $ctx): ?array
+  {
+    $classId = (int) $ctx['class']->id;
+    $termId = (int) $ctx['term']->id;
+    $sessionId = (int) $ctx['session']->id;
+    $hasDirectAccess = $this->hasDirectClassAccess($ctx, $classId);
+
+    $enrollmentQuery = Enrollment::query()
+      ->where('class_id', $classId)
+      ->where('term_id', $termId)
+      ->when(Schema::hasColumn('enrollments', 'school_id'), function ($q) use ($schoolId) {
+        $q->where('school_id', $schoolId);
+      });
+
+    if (!$hasDirectAccess && Schema::hasColumn('enrollments', 'department_id')) {
+      $departmentIds = $this->departmentScopeForClass($ctx, $classId);
+      if (empty($departmentIds)) {
+        return null;
+      }
+      $enrollmentQuery->whereIn('department_id', $departmentIds);
+    }
+
+    $studentIds = $enrollmentQuery
+      ->pluck('student_id')
+      ->map(fn ($id) => (int) $id)
+      ->all();
+
+    // A department teacher can only be scoped safely through enrollment.
+    if (!$hasDirectAccess || !Schema::hasTable('class_students')) {
+      return array_values(array_unique($studentIds));
+    }
+
+    $membershipIds = DB::table('class_students')
+      ->where('school_id', $schoolId)
+      ->where('academic_session_id', $sessionId)
+      ->where('class_id', $classId)
+      ->pluck('student_id')
+      ->map(fn ($id) => (int) $id)
+      ->all();
+
+    return array_values(array_unique([...$studentIds, ...$membershipIds]));
   }
 }

@@ -1838,6 +1838,28 @@ class ReportsController extends Controller
             ->orderBy('u.name')
             ->get();
 
+        // Recovery can repair either the current-session membership or the
+        // term enrollment first. Merge both so a valid student is never
+        // hidden from a broadsheet while the other record is being repaired.
+        $studentsFromEnrollments = DB::table('enrollments as e')
+            ->join('students as s', 's.id', '=', 'e.student_id')
+            ->join('users as u', 'u.id', '=', 's.user_id')
+            ->whereIn('e.class_id', $classIds)
+            ->whereIn('e.term_id', $termIds)
+            ->when(Schema::hasColumn('enrollments', 'school_id'), function ($query) use ($schoolId) {
+                $query->where('e.school_id', $schoolId);
+            })
+            ->where('s.school_id', $schoolId)
+            ->where('u.school_id', $schoolId)
+            ->select([
+                'e.class_id',
+                's.id as student_id',
+                'u.name as student_name',
+                'u.email as student_email',
+            ])
+            ->orderByDesc('e.id')
+            ->get();
+
         $studentMeta = [];
         foreach ($studentsFromClassStudents as $row) {
             $studentId = (int) $row->student_id;
@@ -1855,28 +1877,43 @@ class ReportsController extends Controller
             }
         }
 
-        if (empty($studentMeta)) {
-            $studentsFromResults = DB::table('results')
-                ->join('term_subjects', 'term_subjects.id', '=', 'results.term_subject_id')
-                ->join('students as s', 's.id', '=', 'results.student_id')
-                ->join('users as u', 'u.id', '=', 's.user_id')
-                ->where('results.school_id', $schoolId)
-                ->whereIn('term_subjects.class_id', $classIds)
-                ->whereIn('term_subjects.term_id', $termIds)
-                ->select([
-                    's.id as student_id',
-                    'u.name as student_name',
-                    'u.email as student_email',
-                    DB::raw('MAX(term_subjects.class_id) as class_id'),
-                ])
-                ->groupBy('s.id', 'u.name', 'u.email')
-                ->get();
+        foreach ($studentsFromEnrollments as $row) {
+            $studentId = (int) $row->student_id;
+            if ($departmentStudentIdSet !== null && ! isset($departmentStudentIdSet[$studentId])) {
+                continue;
+            }
+            if (! isset($studentMeta[$studentId])) {
+                $studentMeta[$studentId] = [
+                    'class_student_id' => 0,
+                    'class_id' => (int) $row->class_id,
+                    'name' => (string) $row->student_name,
+                    'email' => (string) $row->student_email,
+                ];
+            }
+        }
 
-            foreach ($studentsFromResults as $row) {
-                $studentId = (int) $row->student_id;
-                if ($departmentStudentIdSet !== null && ! isset($departmentStudentIdSet[$studentId])) {
-                    continue;
-                }
+        $studentsFromResults = DB::table('results')
+            ->join('term_subjects', 'term_subjects.id', '=', 'results.term_subject_id')
+            ->join('students as s', 's.id', '=', 'results.student_id')
+            ->join('users as u', 'u.id', '=', 's.user_id')
+            ->where('results.school_id', $schoolId)
+            ->whereIn('term_subjects.class_id', $classIds)
+            ->whereIn('term_subjects.term_id', $termIds)
+            ->select([
+                's.id as student_id',
+                'u.name as student_name',
+                'u.email as student_email',
+                DB::raw('MAX(term_subjects.class_id) as class_id'),
+            ])
+            ->groupBy('s.id', 'u.name', 'u.email')
+            ->get();
+
+        foreach ($studentsFromResults as $row) {
+            $studentId = (int) $row->student_id;
+            if ($departmentStudentIdSet !== null && ! isset($departmentStudentIdSet[$studentId])) {
+                continue;
+            }
+            if (! isset($studentMeta[$studentId])) {
                 $studentMeta[$studentId] = [
                     'class_student_id' => 0,
                     'class_id' => (int) $row->class_id,
