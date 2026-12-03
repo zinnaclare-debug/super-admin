@@ -354,6 +354,18 @@ class BehaviourRatingController extends Controller
       ->map(fn ($id) => (int) $id)
       ->all();
 
-    return array_values(array_unique([...$studentIds, ...$membershipIds]));
+    // Results are the final safe source for a direct class teacher. It covers
+    // older promotion repairs where the current membership was lost but the
+    // student's result is still correctly tied to this class and term.
+    $resultStudentIds = DB::table('results')
+      ->join('term_subjects', 'term_subjects.id', '=', 'results.term_subject_id')
+      ->where('results.school_id', $schoolId)
+      ->where('term_subjects.class_id', $classId)
+      ->where('term_subjects.term_id', $termId)
+      ->pluck('results.student_id')
+      ->map(fn ($id) => (int) $id)
+      ->all();
+
+    return array_values(array_unique([...$studentIds, ...$membershipIds, ...$resultStudentIds]));
   }
 }
