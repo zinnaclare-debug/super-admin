@@ -173,10 +173,9 @@ class AttendanceController extends Controller
       ->join('users', 'users.id', '=', 'students.user_id')
       ->orderBy('users.name');
 
-    if (
-      !$this->hasDirectClassAccess($ctx, (int) $ctx['class']->id)
-      && Schema::hasColumn('enrollments', 'department_id')
-    ) {
+    $hasFullClassAccess = $this->hasDirectClassAccess($ctx, (int) $ctx['class']->id)
+      || $this->hasWholeClassDepartmentScope($schoolId, $ctx, (int) $ctx['class']->id);
+    if (!$hasFullClassAccess && Schema::hasColumn('enrollments', 'department_id')) {
       $departmentIds = $this->departmentScopeForClass($ctx, (int) $ctx['class']->id);
       if (empty($departmentIds)) {
         return response()->json(['data' => null, 'message' => 'Only class teachers can access attendance'], 403);
@@ -264,10 +263,9 @@ class AttendanceController extends Controller
         $q->where('school_id', $schoolId);
       });
 
-    if (
-      !$this->hasDirectClassAccess($ctx, (int) $ctx['class']->id)
-      && Schema::hasColumn('enrollments', 'department_id')
-    ) {
+    $hasFullClassAccess = $this->hasDirectClassAccess($ctx, (int) $ctx['class']->id)
+      || $this->hasWholeClassDepartmentScope($schoolId, $ctx, (int) $ctx['class']->id);
+    if (!$hasFullClassAccess && Schema::hasColumn('enrollments', 'department_id')) {
       $departmentIds = $this->departmentScopeForClass($ctx, (int) $ctx['class']->id);
       if (empty($departmentIds)) {
         return response()->json(['message' => 'Only class teachers can save attendance'], 403);
@@ -317,5 +315,27 @@ class AttendanceController extends Controller
     });
 
     return response()->json(['message' => 'Attendance saved']);
+  }
+
+  private function hasWholeClassDepartmentScope(int $schoolId, array $ctx, int $classId): bool
+  {
+    if (!Schema::hasTable('class_departments')) {
+      return false;
+    }
+
+    $staffDepartmentIds = $this->departmentScopeForClass($ctx, $classId);
+    if (empty($staffDepartmentIds)) {
+      return false;
+    }
+
+    $allDepartmentIds = DB::table('class_departments')
+      ->where('school_id', $schoolId)
+      ->where('class_id', $classId)
+      ->pluck('id')
+      ->map(fn ($id) => (int) $id)
+      ->all();
+
+    return !empty($allDepartmentIds)
+      && empty(array_diff($allDepartmentIds, $staffDepartmentIds));
   }
 }
