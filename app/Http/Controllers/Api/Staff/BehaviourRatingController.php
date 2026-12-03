@@ -333,7 +333,26 @@ class BehaviourRatingController extends Controller
       if (empty($departmentIds)) {
         return null;
       }
-      $enrollmentQuery->whereIn('department_id', $departmentIds);
+
+      $allClassDepartmentIds = Schema::hasTable('class_departments')
+        ? DB::table('class_departments')
+          ->where('school_id', $schoolId)
+          ->where('class_id', $classId)
+          ->pluck('id')
+          ->map(fn ($id) => (int) $id)
+          ->all()
+        : [];
+      $hasWholeClassDepartmentScope = !empty($allClassDepartmentIds)
+        && empty(array_diff($allClassDepartmentIds, $departmentIds));
+
+      if ($hasWholeClassDepartmentScope) {
+        // This staff member owns every class department, so they are the
+        // effective class teacher. Do not hide recovered students that have
+        // no department yet; we deliberately do not assign one here.
+        $hasDirectAccess = true;
+      } else {
+        $enrollmentQuery->whereIn('department_id', $departmentIds);
+      }
     }
 
     $studentIds = $enrollmentQuery
@@ -341,7 +360,7 @@ class BehaviourRatingController extends Controller
       ->map(fn ($id) => (int) $id)
       ->all();
 
-    // A department teacher can only be scoped safely through enrollment.
+    // A department teacher with only part of a class stays enrollment-scoped.
     if (!$hasDirectAccess || !Schema::hasTable('class_students')) {
       return array_values(array_unique($studentIds));
     }
