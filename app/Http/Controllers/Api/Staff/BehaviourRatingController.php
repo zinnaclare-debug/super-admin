@@ -7,6 +7,7 @@ use App\Models\AcademicSession;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\School;
+use App\Models\Student;
 use App\Models\StudentBehaviourRating;
 use App\Models\Term;
 use App\Support\BehaviourSchema;
