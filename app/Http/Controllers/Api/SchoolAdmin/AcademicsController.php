@@ -154,6 +154,8 @@ class AcademicsController extends Controller
             $query->where('term_subjects.school_id', $schoolId);
         }
 
+        $this->onlyActiveTermSubjects($query);
+
         $items = $query->get();
 
         return response()->json(['data' => $items]);
@@ -169,14 +171,17 @@ public function termCourses(Request $request, SchoolClass $class, Term $term)
     abort_unless($term->academic_session_id === $class->academic_session_id, 400);
 
     // term_subjects = the assignment table for courses per class+term
-    $rows = TermSubject::query()
+    $query = TermSubject::query()
         ->where('term_subjects.school_id', $schoolId)
         ->where('term_subjects.class_id', $class->id)
         ->where('term_subjects.term_id', $term->id)
         ->join('subjects', 'subjects.id', '=', 'term_subjects.subject_id')
         ->leftJoin('users as teacher', 'teacher.id', '=', 'term_subjects.teacher_user_id')
-        ->orderBy('subjects.name')
-        ->get([
+        ->orderBy('subjects.name');
+
+    $this->onlyActiveTermSubjects($query);
+
+    $rows = $query->get([
             'term_subjects.id as term_subject_id',
             'subjects.id as subject_id',
             'subjects.name as name',
@@ -212,19 +217,41 @@ public function termCourses(Request $request, SchoolClass $class, Term $term)
             'subjects' => 'required|array|min:1',
             'subjects.*.name' => 'required|string|max:100',
             'subjects.*.code' => 'nullable|string|max:20',
-            // accepted for backward compatibility; ignored in favor of full-session assignment
-            'term_ids' => 'sometimes|array|min:1',
+            'term_ids' => 'required|array|min:1',
             'term_ids.*' => 'integer',
         ]);
 
-        // Always apply new subjects across all terms in this class session.
-        $termIds = Term::where('school_id', $schoolId)
+        $terms = Term::query()
+            ->where('school_id', $schoolId)
             ->where('academic_session_id', $class->academic_session_id)
-            ->pluck('id')
-            ->toArray();
+            ->orderBy('id')
+            ->get(['id', 'name', 'is_current']);
 
-        if (empty($termIds)) {
+        $termIds = collect($payload['term_ids'])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($terms->isEmpty()) {
             return response()->json(['message' => 'No terms found for this class session'], 422);
+        }
+
+        $knownTermIds = $terms->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (!empty(array_diff($termIds, $knownTermIds))) {
+            return response()->json(['message' => 'One or more selected terms do not belong to this class session.'], 422);
+        }
+
+        $currentTermIndex = $terms->search(fn (Term $term) => (bool) $term->is_current);
+        if ($currentTermIndex === false) {
+            return response()->json(['message' => 'Set the current term before adding a subject.'], 422);
+        }
+
+        $pastTermIds = $terms->take($currentTermIndex)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (!empty(array_intersect($termIds, $pastTermIds))) {
+            return response()->json([
+                'message' => 'New subjects can only be added to the current term or a future term. Past terms are protected academic records.',
+            ], 422);
         }
 
         $hasSchoolId = Schema::hasColumn('term_subjects', 'school_id');
@@ -251,12 +278,25 @@ public function termCourses(Request $request, SchoolClass $class, Term $term)
                         $where['school_id'] = $schoolId;
                     }
 
-                    TermSubject::updateOrCreate($where, []);
+                    $termSubject = TermSubject::query()->firstOrNew($where);
+                    if ($termSubject->exists && !$this->termSubjectIsActive($termSubject)
+                        && $this->termSubjectHasActivity((int) $termSubject->id)) {
+                        abort(response()->json([
+                            'message' => "{$name} cannot be reactivated for a term with saved academic records. Create a new subject instead.",
+                        ], 422));
+                    }
+
+                    if (Schema::hasColumn('term_subjects', 'is_active')) {
+                        $termSubject->is_active = true;
+                        $termSubject->retired_at = null;
+                        $termSubject->retired_by_user_id = null;
+                    }
+                    $termSubject->save();
                 }
             }
 
             return response()->json([
-                'message' => 'Subjects created and assigned for the whole session'
+                'message' => 'Subjects created for the selected terms.'
             ], 201);
         });
     }
@@ -333,10 +373,45 @@ public function termCourses(Request $request, SchoolClass $class, Term $term)
         return $query;
     }
 
+    private function onlyActiveTermSubjects($query)
+    {
+        if (Schema::hasColumn('term_subjects', 'is_active')) {
+            $query->where('term_subjects.is_active', true);
+        }
+
+        return $query;
+    }
+
+    private function termSubjectIsActive(TermSubject $termSubject): bool
+    {
+        return !Schema::hasColumn('term_subjects', 'is_active') || (bool) $termSubject->is_active;
+    }
+
+    private function termSubjectHasActivity(int $termSubjectId): bool
+    {
+        // These tables are linked to a subject assignment and must survive retirement.
+        foreach ([
+            'results',
+            'cbt_exams',
+            'class_activities',
+            'topic_materials',
+            'virtual_classes',
+            'e_library_books',
+            'teaching_materials',
+            'teaching_ai_generation_jobs',
+        ] as $table) {
+            if (Schema::hasTable($table)
+                && Schema::hasColumn($table, 'term_subject_id')
+                && DB::table($table)->where('term_subject_id', $termSubjectId)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
-     * DELETE /api/school-admin/classes/{class}/subjects/{subject}
-     * Remove subject mapping for the whole class session (all terms in that session).
-     * If subject is no longer mapped anywhere in this school, delete the subject row too.
+     * Legacy destructive endpoint. Keep older browser sessions safe.
      */
     public function deleteSubjectFromClassSession(Request $request, SchoolClass $class, Subject $subject)
     {
@@ -345,59 +420,90 @@ public function termCourses(Request $request, SchoolClass $class, Term $term)
         abort_unless((int) $class->school_id === $schoolId, 403);
         abort_unless((int) $subject->school_id === $schoolId, 403);
 
-        return DB::transaction(function () use ($schoolId, $class, $subject) {
-            $sessionTermIds = Term::query()
-                ->where('school_id', $schoolId)
-                ->where('academic_session_id', (int) $class->academic_session_id)
-                ->pluck('id')
+        return response()->json([
+            'message' => 'Subjects are no longer deleted because that can remove saved records. Use Retire and choose the affected current or future terms.',
+        ], 409);
+    }
+
+    /**
+     * Retire a subject from selected current/future terms without deleting history.
+     */
+    public function retireSubject(Request $request, SchoolClass $class, Subject $subject)
+    {
+        $schoolId = (int) $request->user()->school_id;
+        abort_unless((int) $class->school_id === $schoolId, 403);
+        abort_unless((int) $subject->school_id === $schoolId, 403);
+
+        if (!Schema::hasColumn('term_subjects', 'is_active')) {
+            return response()->json([
+                'message' => 'The subject retirement update is not installed yet. Run the database migration first.',
+            ], 503);
+        }
+
+        $payload = $request->validate([
+            'term_ids' => 'required|array|min:1',
+            'term_ids.*' => 'integer',
+        ]);
+
+        $terms = Term::query()
+            ->where('school_id', $schoolId)
+            ->where('academic_session_id', (int) $class->academic_session_id)
+            ->orderBy('id')
+            ->get(['id', 'name', 'is_current']);
+        $requestedIds = collect($payload['term_ids'])->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $knownTermIds = $terms->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        if (!empty(array_diff($requestedIds, $knownTermIds))) {
+            return response()->json(['message' => 'One or more selected terms do not belong to this class session.'], 422);
+        }
+
+        $currentTermIndex = $terms->search(fn (Term $term) => (bool) $term->is_current);
+        if ($currentTermIndex === false) {
+            return response()->json(['message' => 'Set the current term before retiring a subject.'], 422);
+        }
+
+        $pastTermIds = $terms->take($currentTermIndex)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (!empty(array_intersect($requestedIds, $pastTermIds))) {
+            return response()->json([
+                'message' => 'Past-term subjects are protected. They remain available for historical records and cannot be retired.',
+            ], 422);
+        }
+
+        return DB::transaction(function () use ($schoolId, $class, $subject, $request, $requestedIds) {
+            $assignments = TermSubject::query()
+                ->where('class_id', (int) $class->id)
+                ->where('subject_id', (int) $subject->id)
+                ->whereIn('term_id', $requestedIds)
+                ->when(Schema::hasColumn('term_subjects', 'school_id'), fn ($query) => $query->where('school_id', $schoolId))
+                ->get();
+
+            if ($assignments->isEmpty()) {
+                return response()->json(['message' => 'Subject is not assigned to the selected terms.'], 404);
+            }
+
+            $blockedTermIds = $assignments
+                ->filter(fn (TermSubject $assignment) => $this->termSubjectHasActivity((int) $assignment->id))
+                ->pluck('term_id')
                 ->map(fn ($id) => (int) $id)
                 ->all();
-
-            if (empty($sessionTermIds)) {
+            if (!empty($blockedTermIds)) {
+                $names = Term::query()->whereIn('id', $blockedTermIds)->pluck('name')->implode(', ');
                 return response()->json([
-                    'message' => 'No terms found for this class session.',
+                    'message' => "This subject has saved scores or learning records in: {$names}. Those records are protected and cannot be retired.",
                 ], 422);
             }
 
-            $termSubjectQuery = TermSubject::query()
-                ->where('class_id', (int) $class->id)
-                ->where('subject_id', (int) $subject->id)
-                ->whereIn('term_id', $sessionTermIds);
-
-            if (Schema::hasColumn('term_subjects', 'school_id')) {
-                $termSubjectQuery->where('school_id', $schoolId);
-            }
-
-            $removedCount = $termSubjectQuery->count();
-            if ($removedCount === 0) {
-                return response()->json([
-                    'message' => 'Subject is not mapped to this class session.',
-                ], 404);
-            }
-
-            // Cascades to dependent rows (results, CBT, materials, etc.) via FK cascade.
-            $termSubjectQuery->delete();
-
-            $subjectStillUsedQuery = TermSubject::query()
-                ->where('subject_id', (int) $subject->id);
-
-            if (Schema::hasColumn('term_subjects', 'school_id')) {
-                $subjectStillUsedQuery->where('school_id', $schoolId);
-            } else {
-                $subjectStillUsedQuery->whereIn('class_id', function ($q) use ($schoolId) {
-                    $q->from('classes')->select('id')->where('school_id', $schoolId);
-                });
-            }
-
-            if (! $subjectStillUsedQuery->exists()) {
-                $subject->delete();
+            foreach ($assignments as $assignment) {
+                $assignment->update([
+                    'is_active' => false,
+                    'retired_at' => now(),
+                    'retired_by_user_id' => (int) $request->user()->id,
+                ]);
             }
 
             return response()->json([
-                'message' => 'Subject deleted from class session successfully.',
-                'meta' => [
-                    'removed_term_subjects' => (int) $removedCount,
-                ],
+                'message' => 'Subject retired from the selected terms. Historical records were not changed.',
+                'meta' => ['retired_term_subjects' => $assignments->count()],
             ]);
         });
     }

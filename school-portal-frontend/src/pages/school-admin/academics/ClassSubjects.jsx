@@ -16,6 +16,10 @@ export default function ClassSubjects() {
   const [selectedTermId, setSelectedTermId] = useState(null);
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [createTermIds, setCreateTermIds] = useState([]);
+  const [retiringSubject, setRetiringSubject] = useState(null);
+  const [retireTermIds, setRetireTermIds] = useState([]);
+  const [retiring, setRetiring] = useState(false);
 
   // create modal-ish section
   const [bulkSubjects, setBulkSubjects] = useState(createEmptyBulkRows);
@@ -24,14 +28,15 @@ export default function ClassSubjects() {
   const [editSubjectName, setEditSubjectName] = useState("");
   const [editSubjectCode, setEditSubjectCode] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
-  const [deletingSubjectId, setDeletingSubjectId] = useState(null);
 
   const loadTerms = async () => {
     const res = await api.get(`/api/school-admin/classes/${classId}/terms`);
     setCls(res.data.data.class);
     const t = res.data.data.terms || [];
     setTerms(t);
-    if (!selectedTermId && t.length) setSelectedTermId(t[0].id);
+    const currentTerm = t.find((term) => term.is_current) || t[0];
+    if (!selectedTermId && currentTerm) setSelectedTermId(currentTerm.id);
+    if (currentTerm) setCreateTermIds((previous) => previous.length ? previous : [currentTerm.id]);
   };
 
   const loadSubjects = async (termId) => {
@@ -85,6 +90,7 @@ export default function ClassSubjects() {
     try {
       const res = await api.post(`/api/school-admin/classes/${classId}/subjects`, {
         subjects: payloadSubjects,
+        term_ids: createTermIds,
       });
 
       setBulkSubjects(createEmptyBulkRows());
@@ -132,22 +138,46 @@ export default function ClassSubjects() {
     }
   };
 
-  const deleteSubject = async (subject) => {
-    if (!subject?.id) return;
-    const ok = window.confirm(
-      `Delete "${subject.name}" for this class session?\nThis removes it from all terms in this session.`
-    );
-    if (!ok) return;
+  const currentTermIndex = terms.findIndex((term) => term.is_current);
+  const manageableTerms = useMemo(
+    () => terms.filter((_, index) => currentTermIndex < 0 || index >= currentTermIndex),
+    [terms, currentTermIndex]
+  );
 
-    setDeletingSubjectId(subject.id);
+  const toggleTerm = (setter, termId) => {
+    setter((previous) => (
+      previous.includes(termId)
+        ? previous.filter((id) => id !== termId)
+        : [...previous, termId]
+    ));
+  };
+
+  const startRetirement = (subject) => {
+    if (!subject?.id) return;
+    const defaultTermId = manageableTerms.some((term) => term.id === selectedTermId)
+      ? selectedTermId
+      : manageableTerms[0]?.id;
+    setRetiringSubject(subject);
+    setRetireTermIds(defaultTermId ? [defaultTermId] : []);
+  };
+
+  const retireSubject = async () => {
+    if (!retiringSubject?.id) return;
+    if (!retireTermIds.length) return alert("Choose at least one current or future term");
+
+    setRetiring(true);
     try {
-      const res = await api.delete(`/api/school-admin/classes/${classId}/subjects/${subject.id}`);
-      alert(res.data?.message || "Subject deleted");
+      const res = await api.patch(
+        `/api/school-admin/classes/${classId}/subjects/${retiringSubject.id}/retirement`,
+        { term_ids: retireTermIds }
+      );
+      alert(res.data?.message || "Subject retired");
       await loadSubjects(selectedTermId);
+      setRetiringSubject(null);
     } catch (e) {
-      alert(e?.response?.data?.message || "Failed to delete subject");
+      alert(e?.response?.data?.message || "Failed to retire subject");
     } finally {
-      setDeletingSubjectId(null);
+      setRetiring(false);
     }
   };
 
@@ -157,7 +187,7 @@ export default function ClassSubjects() {
     <AcademicPageShell
       pill="Class Subjects"
       title={`${cls?.name || "Class"} subjects`}
-      subtitle="Create subjects once for the session, then manage students, CBT publishing, and term subject records from this page."
+      subtitle="Create subjects for the terms you choose, then manage students, CBT publishing, and term subject records from this page."
       meta={[termName, `${subjects.length} subjects`, `${terms.length} terms`]}
     >
       <div className="academic-inner__toolbar">
@@ -224,10 +254,9 @@ export default function ClassSubjects() {
                       </button>
                       <button
                         className="payx-btn academic-inner__danger"
-                        onClick={() => deleteSubject(s)}
-                        disabled={deletingSubjectId === s.id}
+                        onClick={() => startRetirement(s)}
                       >
-                        {deletingSubjectId === s.id ? "Deleting..." : "Delete"}
+                        Retire
                       </button>
                     </div>
                   </td>
@@ -245,10 +274,25 @@ export default function ClassSubjects() {
 
       {/* create subject */}
       <div className="payx-card academic-inner__card">
-        <h3 className="academic-inner__card-title">Create Subject (Applies to whole session)</h3>
+        <h3 className="academic-inner__card-title">Create Subject</h3>
         <p className="academic-inner__muted">
-          Fill up to 20 subjects at once. Leave unused rows blank.
+          Choose where the new subjects should start. Past terms are protected and cannot be changed.
         </p>
+
+        <fieldset className="academic-inner__term-picker">
+          <legend>Apply to terms</legend>
+          {manageableTerms.map((term) => (
+            <label key={term.id} className="academic-inner__term-option">
+              <input
+                type="checkbox"
+                checked={createTermIds.includes(term.id)}
+                onChange={() => toggleTerm(setCreateTermIds, term.id)}
+                disabled={creating}
+              />
+              <span>{term.name}{term.is_current ? " (Current)" : ""}</span>
+            </label>
+          ))}
+        </fieldset>
 
         <div className="academic-inner__form-grid" style={{ marginTop: 12 }}>
           {bulkSubjects.map((row, idx) => (
@@ -270,7 +314,7 @@ export default function ClassSubjects() {
         </div>
 
         <div className="academic-inner__actions" style={{ marginTop: 12 }}>
-          <button className="payx-btn" onClick={createSubject} disabled={creating}>
+          <button className="payx-btn" onClick={createSubject} disabled={creating || !createTermIds.length}>
             {creating ? "Saving..." : "Save Subjects"}
           </button>
           <button className="payx-btn payx-btn--soft" type="button" onClick={() => setBulkSubjects(createEmptyBulkRows())} disabled={creating}>
@@ -307,6 +351,41 @@ export default function ClassSubjects() {
                 {savingEdit ? "Saving..." : "Save Changes"}
               </button>
               <button className="payx-btn payx-btn--soft" onClick={cancelEditSubject} disabled={savingEdit}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {retiringSubject && (
+        <div role="dialog" aria-modal="true" className="academic-inner__modal">
+          <div className="academic-inner__modal-card">
+            <h3 className="academic-inner__card-title">Retire {retiringSubject.name}</h3>
+            <p className="academic-inner__muted">
+              Retiring hides this subject from live staff score entry for the selected terms. No past result, CBT, material, or report will be deleted.
+            </p>
+
+            <fieldset className="academic-inner__term-picker">
+              <legend>Retire from</legend>
+              {manageableTerms.map((term) => (
+                <label key={term.id} className="academic-inner__term-option">
+                  <input
+                    type="checkbox"
+                    checked={retireTermIds.includes(term.id)}
+                    onChange={() => toggleTerm(setRetireTermIds, term.id)}
+                    disabled={retiring}
+                  />
+                  <span>{term.name}{term.is_current ? " (Current)" : ""}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <div className="academic-inner__actions" style={{ marginTop: 16 }}>
+              <button className="payx-btn academic-inner__danger" onClick={retireSubject} disabled={retiring || !retireTermIds.length}>
+                {retiring ? "Retiring..." : "Retire Subject"}
+              </button>
+              <button className="payx-btn payx-btn--soft" onClick={() => setRetiringSubject(null)} disabled={retiring}>
                 Cancel
               </button>
             </div>

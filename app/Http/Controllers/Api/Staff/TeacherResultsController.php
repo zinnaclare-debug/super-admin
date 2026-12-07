@@ -45,6 +45,11 @@ class TeacherResultsController extends Controller
     return Schema::hasColumn('results', 'assessment_profile');
   }
 
+  private function termSubjectIsActive(TermSubject $termSubject): bool
+  {
+    return !Schema::hasColumn('term_subjects', 'is_active') || (bool) $termSubject->is_active;
+  }
+
   private function canUseStudentSubjectExclusions(): bool
   {
     if (!Schema::hasTable('student_subject_exclusions')) {
@@ -86,6 +91,7 @@ class TeacherResultsController extends Controller
       ->where('term_subjects.school_id', $schoolId)
       ->where('term_subjects.teacher_user_id', $user->id)
       ->where('term_subjects.term_id', $currentTerm->id)
+      ->when(Schema::hasColumn('term_subjects', 'is_active'), fn ($query) => $query->where('term_subjects.is_active', true))
       ->join('subjects', 'subjects.id', '=', 'term_subjects.subject_id')
       ->join('classes', 'classes.id', '=', 'term_subjects.class_id')
       ->join('terms', 'terms.id', '=', 'term_subjects.term_id')
@@ -159,6 +165,7 @@ class TeacherResultsController extends Controller
 
     abort_unless((int)$termSubject->school_id === (int)$schoolId, 403);
     abort_unless((int)$termSubject->teacher_user_id === (int)$user->id, 403);
+    abort_unless($this->termSubjectIsActive($termSubject), 404);
 
     $session = AcademicSession::where('school_id', $schoolId)->where('status', 'current')->first();
     $currentTerm = $session
@@ -322,6 +329,7 @@ class TeacherResultsController extends Controller
     abort_unless((int)$termSubject->school_id === (int)$schoolId, 403);
     abort_unless(! $commentsOnly, 404);
     abort_unless((int)$termSubject->teacher_user_id === (int)$user->id, 403);
+    abort_unless($this->termSubjectIsActive($termSubject), 404);
 
     $session = AcademicSession::where('school_id', $schoolId)->where('status', 'current')->first();
     $currentTerm = $session
