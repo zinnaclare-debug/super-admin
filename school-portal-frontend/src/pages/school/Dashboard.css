@@ -905,3 +905,78 @@
   font-size: 13px;
   font-weight: 800;
 }
+
+.school-settings__section {
+  overflow: hidden;
+}
+
+.school-settings__toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px;
+  border: 0;
+  background: linear-gradient(135deg, #f8fbff, #ffffff);
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.school-settings__toggle:hover {
+  background: #eff8ff;
+}
+
+.school-settings__toggle strong,
+.school-settings__toggle small {
+  display: block;
+}
+
+.school-settings__toggle strong {
+  color: #0b3a63;
+  font-size: 1.05rem;
+}
+
+.school-settings__toggle small {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.school-settings__chevron {
+  flex: 0 0 auto;
+  color: #0f766e;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform 180ms ease;
+}
+
+.school-settings__chevron--open {
+  transform: rotate(180deg);
+}
+
+.school-settings__body {
+  padding: 0 18px 18px;
+}
+
+.school-settings-only .school-settings__body > .sd-section-head,
+.school-settings-only .school-settings__body .sd-branding__form > .sd-section-head {
+  display: none;
+}
+
+.school-settings__hero-actions {
+  margin-top: 18px;
+}
+
+@media (max-width: 700px) {
+  .school-settings__toggle {
+    align-items: flex-start;
+    padding: 15px;
+  }
+
+  .school-settings__body {
+    padding: 0 14px 14px;
+  }
+}

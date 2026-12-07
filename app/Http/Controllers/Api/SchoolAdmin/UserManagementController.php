@@ -37,7 +37,7 @@ class UserManagementController extends Controller
     {
         $schoolId = (int) $request->user()->school_id;
         $payload = $request->validate([
-            'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'graduated', 'pending_fees'])],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'graduated', 'pending_fees', 'new_students'])],
             'role' => ['nullable', Rule::in(['student', 'staff'])],
             'level' => ['nullable', 'string', 'max:60'],
             'class' => ['nullable', 'string', 'max:120'],
@@ -59,7 +59,7 @@ class UserManagementController extends Controller
             ->where('school_id', $schoolId)
             ->whereIn('role', ['student', 'staff']);
 
-        $this->applyUserStatusFilter($query, $status, $isActive);
+        $this->applyUserStatusFilter($query, $schoolId, $status, $isActive);
 
         if ($role && in_array($role, ['student', 'staff'], true)) {
             $query->where('role', $role);
@@ -145,7 +145,7 @@ class UserManagementController extends Controller
     {
         $schoolId = (int) $request->user()->school_id;
         $payload = $request->validate([
-            'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'graduated', 'pending_fees'])],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'graduated', 'pending_fees', 'new_students'])],
             'role' => ['nullable', Rule::in(['student', 'staff'])],
             'level' => ['nullable', 'string', 'max:60'],
             'class' => ['nullable', 'string', 'max:120'],
@@ -162,7 +162,7 @@ class UserManagementController extends Controller
             ->whereIn('role', ['student', 'staff'])
             ->when($role, fn ($q) => $q->where('role', $role));
 
-        $this->applyUserStatusFilter($query, $status, $isActive);
+        $this->applyUserStatusFilter($query, $schoolId, $status, $isActive);
 
         $users = $query
             ->orderBy('name')
@@ -1234,7 +1234,7 @@ class UserManagementController extends Controller
         $counts = [];
         $statuses = $role === 'staff'
             ? ['all', 'active', 'inactive']
-            : ['all', 'active', 'inactive', 'pending_fees', 'graduated'];
+            : ['all', 'active', 'inactive', 'pending_fees', 'graduated', 'new_students'];
 
         foreach ($statuses as $status) {
             $query = User::query()
@@ -1245,13 +1245,13 @@ class UserManagementController extends Controller
                 $query->where('role', $role);
             }
 
-            $this->applyUserStatusFilter($query, $status, $status === 'active');
+            $this->applyUserStatusFilter($query, $schoolId, $status, $status === 'active');
             $counts[$status] = (int) $query->count();
         }
 
         return $counts;
     }
-    private function applyUserStatusFilter($query, string $status, bool $isActive): void
+    private function applyUserStatusFilter($query, int $schoolId, string $status, bool $isActive): void
     {
         if ($status === 'all') {
             return;
@@ -1280,6 +1280,41 @@ class UserManagementController extends Controller
             $query->where('role', 'student')->where('is_active', false)->whereExists(function ($subQuery) {
                 $subQuery->select(DB::raw(1))->from('students')
                     ->whereColumn('students.user_id', 'users.id')->where('students.exit_reason', 'fees_unpaid');
+            });
+            return;
+        }
+
+        if ($status === 'new_students') {
+            if (!Schema::hasColumn('students', 'first_registered_term_id')) {
+                $query->whereRaw('1 = 0');
+                return;
+            }
+
+            $currentSessionId = AcademicSession::query()
+                ->where('school_id', $schoolId)
+                ->where('status', 'current')
+                ->value('id');
+            $currentTermId = $currentSessionId
+                ? Term::query()
+                    ->where('school_id', $schoolId)
+                    ->where('academic_session_id', $currentSessionId)
+                    ->where('is_current', true)
+                    ->value('id')
+                : null;
+
+            if (!$currentTermId) {
+                $query->whereRaw('1 = 0');
+                return;
+            }
+
+            $query->where('role', 'student')->where('is_active', true)->whereExists(function ($subQuery) use ($currentTermId) {
+                $subQuery->select(DB::raw(1))->from('students')
+                    ->whereColumn('students.user_id', 'users.id')
+                    ->where('students.first_registered_term_id', $currentTermId)
+                    ->where(function ($studentQuery) {
+                        $studentQuery->whereNull('students.status')
+                            ->orWhere('students.status', '!=', 'graduated');
+                    });
             });
             return;
         }

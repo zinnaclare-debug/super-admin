@@ -181,6 +181,7 @@ function App() {
         }
       >
         <Route path="dashboard" element={<SchoolDashboard />} />
+        <Route path="settings" element={<SchoolDashboard settingsOnly />} />
         <Route path="features" element={<SchoolFeatures />} />
 
         <Route element={<SchoolAdminFeatureLayout />}>
@@ -196,6 +197,7 @@ function App() {
             <Route path="inactive" element={<InactiveUsers />} />
             <Route path="pending-fees" element={<ActiveUsers status="pending_fees" />} />
             <Route path="graduated" element={<ActiveUsers status="graduated" />} />
+            <Route path="new-students" element={<ActiveUsers status="new_students" />} />
           </Route>
         </Route>
         <Route path="admin/students/:userId/set-payment" element={<StudentPaymentSetup />} />

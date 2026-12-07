@@ -9,6 +9,7 @@ class Student extends Model
     protected $fillable = [
         'user_id',
         'school_id',
+        'first_registered_term_id',
         'education_level',
         'sex',
         'religion',

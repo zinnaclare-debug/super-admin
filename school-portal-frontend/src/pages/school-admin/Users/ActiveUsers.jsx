@@ -46,6 +46,7 @@ export default function ActiveUsers({ status = "active" }) {
   const isAll = status === "all";
   const isGraduated = status === "graduated";
   const isPendingFees = status === "pending_fees";
+  const isNewStudents = status === "new_students";
   const storageKey = filterStorageKey(role, status);
   const storedFilters = readStoredFilters(role, status);
   const [rows, setRows] = useState([]);
@@ -293,7 +294,7 @@ export default function ActiveUsers({ status = "active" }) {
     <div style={{ width: "100%", maxWidth: "100%", minWidth: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <h4 style={{ margin: 0 }}>
-          {isAll ? `All ${role === "staff" ? "Staff" : "Students"}` : isGraduated ? "Graduated Students" : isPendingFees ? "Students With Pending Fees" : `Active ${role === "staff" ? "Staff" : "Students"}`}
+          {isAll ? `All ${role === "staff" ? "Staff" : "Students"}` : isGraduated ? "Graduated Students" : isPendingFees ? "Students With Pending Fees" : isNewStudents ? "New Students (Current Term)" : `Active ${role === "staff" ? "Staff" : "Students"}`}
         </h4>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 560px", width: "100%" }}>

@@ -4,16 +4,16 @@ import api from "../../../services/api";
 
 export default function UsersRoleHome() {
   const { role } = useParams();
-  const [counts, setCounts] = useState({ all: 0, active: 0, inactive: 0, pending_fees: 0, graduated: 0 });
+  const [counts, setCounts] = useState({ all: 0, active: 0, inactive: 0, pending_fees: 0, graduated: 0, new_students: 0 });
 
   useEffect(() => {
     let mounted = true;
     api.get("/api/school-admin/users", { params: { role, status: "all", per_page: 1 } })
       .then((response) => {
-        if (mounted) setCounts({ all: 0, active: 0, inactive: 0, pending_fees: 0, graduated: 0, ...(response.data?.meta?.status_counts || {}) });
+        if (mounted) setCounts({ all: 0, active: 0, inactive: 0, pending_fees: 0, graduated: 0, new_students: 0, ...(response.data?.meta?.status_counts || {}) });
       })
       .catch(() => {
-        if (mounted) setCounts({ all: 0, active: 0, inactive: 0, pending_fees: 0, graduated: 0 });
+        if (mounted) setCounts({ all: 0, active: 0, inactive: 0, pending_fees: 0, graduated: 0, new_students: 0 });
       });
 
     return () => { mounted = false; };
@@ -46,6 +46,7 @@ export default function UsersRoleHome() {
         {role === "student" ? <>
           <NavLink to="pending-fees" style={btnStyle}>{label("Pending Fees", counts.pending_fees)}</NavLink>
           <NavLink to="graduated" style={btnStyle}>{label("Graduated", counts.graduated)}</NavLink>
+          <NavLink to="new-students" style={btnStyle}>{label("New Students", counts.new_students)}</NavLink>
         </> : null}
       </div>
       <Outlet />

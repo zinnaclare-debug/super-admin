@@ -81,7 +81,23 @@ const normalizeGradingRows = (rawRows) => {
   while (rows.length < 10) rows.push({ from: "", to: "", grade: "", remark: "" });
   return rows;
 };
-function SchoolDashboard() {
+
+function SettingsAccordion({ title, description, className = "", open, onToggle, children }) {
+  return (
+    <section className={`sd-card school-settings__section ${className}`}>
+      <button type="button" className="school-settings__toggle" onClick={onToggle} aria-expanded={open}>
+        <span>
+          <strong>{title}</strong>
+          <small>{description}</small>
+        </span>
+        <span className={`school-settings__chevron${open ? " school-settings__chevron--open" : ""}`} aria-hidden="true">⌄</span>
+      </button>
+      {open ? <div className="school-settings__body">{children}</div> : null}
+    </section>
+  );
+}
+
+function SchoolDashboard({ settingsOnly = false }) {
   const [stats, setStats] = useState({
     school_name: "",
     school_location: "",
@@ -134,6 +150,14 @@ function SchoolDashboard() {
   const [commentOnlyCriteria, setCommentOnlyCriteria] = useState(defaultCommentOnlyCriteria);
   const [commentOnlyAreaCount, setCommentOnlyAreaCount] = useState(10);
   const [savingCommentOnlyCriteria, setSavingCommentOnlyCriteria] = useState(false);
+  const [openSettings, setOpenSettings] = useState({
+    information: true,
+    behaviour: false,
+    grading: false,
+    commentsOnly: false,
+    results: false,
+    sessions: false,
+  });
 
   useEffect(() => {
     const load = async () => {
@@ -596,7 +620,22 @@ function SchoolDashboard() {
     Boolean((contactPhone || stats.contact_phone || "").trim());
 
   return (
-    <div className="school-dashboard">
+    <div className={`school-dashboard${settingsOnly ? " school-settings-only" : ""}`}>
+      {settingsOnly ? (
+        <section className="sd-card sd-hero school-settings__hero">
+          <div className="sd-hero__content">
+            <p className="sd-kicker">School</p>
+            <h1>{stats.school_name || "School Settings"}</h1>
+            <p className="sd-subtext">Manage school information, behaviour, grading, result availability, and academic session status in one place.</p>
+            <div className="sd-actions school-settings__hero-actions">
+              <Link to="/school/dashboard" className="sd-link-button">Back to Dashboard</Link>
+            </div>
+          </div>
+          <div className="sd-hero__visual">
+            <img src={brandingArt} alt="School settings illustration" />
+          </div>
+        </section>
+      ) : <>
       <section className="sd-card sd-hero">
         <div className="sd-hero__content">
           <p className="sd-kicker">School Admin Dashboard</p>
@@ -679,7 +718,7 @@ function SchoolDashboard() {
             </p>
           );
         })}
-      </section>      {websiteEnabled || entranceExamEnabled ? (
+      </section>
         <section className="sd-card">
           <div className="sd-section-head">
             <h2>Website</h2>
@@ -689,10 +728,18 @@ function SchoolDashboard() {
             {websiteEnabled ? <Link to="/school/admin/website" className="sd-link-button">Open Website</Link> : null}
             {websiteEnabled ? <Link to="/school/admin/website?createContent=1" className="sd-link-button">Create Contents</Link> : null}
             {entranceExamEnabled ? <Link to="/school/admin/entrance-exam" className="sd-link-button">Open Entrance Exam</Link> : null}
+            <Link to="/school/settings" className="sd-link-button">SCHOOL</Link>
           </div>
         </section>
-      ) : null}
-      <section className="sd-card sd-branding">
+      </>}
+      {settingsOnly ? <>
+      <SettingsAccordion
+        className="sd-branding"
+        title="School Information"
+        description="Update school identity, contact details, payment account, and result settings."
+        open={openSettings.information}
+        onToggle={() => setOpenSettings((current) => ({ ...current, information: !current.information }))}
+      >
         <div className="sd-branding__form">
           <div className="sd-section-head">
             <h2>School Information</h2>
@@ -796,9 +843,15 @@ function SchoolDashboard() {
         <div className="sd-branding__art">
           <img src={brandingArt} alt="School information artwork" />
         </div>
-      </section>
+      </SettingsAccordion>
 
-      <section className="sd-card sd-general-behaviour">
+      <SettingsAccordion
+        className="sd-general-behaviour"
+        title="General Behaviour"
+        description="Set the ten psychomotor and affective criteria used on student results."
+        open={openSettings.behaviour}
+        onToggle={() => setOpenSettings((current) => ({ ...current, behaviour: !current.behaviour }))}
+      >
         <div className="sd-section-head">
           <h2>General Behaviour</h2>
           <p>Name the ten psychomotor and affective criteria class teachers will rate on a 0-5 scale. These labels are unique to your school and appear on student result sheets.</p>
@@ -824,9 +877,15 @@ function SchoolDashboard() {
             {savingBehaviourCriteria ? "Saving..." : "Save General Behaviour"}
           </button>
         </div>
-      </section>
+      </SettingsAccordion>
 
-      <section className="sd-card sd-grading-rules">
+      <SettingsAccordion
+        className="sd-grading-rules"
+        title="Grading Rules"
+        description="Set the school-wide score bands for results, previews, transcripts, and PDFs."
+        open={openSettings.grading}
+        onToggle={() => setOpenSettings((current) => ({ ...current, grading: !current.grading }))}
+      >
         <div className="sd-section-head">
           <h2>Grading Rules</h2>
           <p>Set the school-wide score bands used for compact and classic results, previews, transcripts, and PDFs. The bands must run continuously from 0 to 100. A+ is labelled Outstanding by default, and every label can be changed.</p>
@@ -844,9 +903,15 @@ function SchoolDashboard() {
         <div className="sd-actions">
           <button onClick={saveGradingRules} disabled={savingGradingRules}>{savingGradingRules ? "Saving..." : "Save Grading Rules"}</button>
         </div>
-      </section>
+      </SettingsAccordion>
 
-      <section className="sd-card sd-comment-only-areas">
+      <SettingsAccordion
+        className="sd-comment-only-areas"
+        title="Comments-Only Learning Areas"
+        description="Set the learning areas for classes that use comments-only results."
+        open={openSettings.commentsOnly}
+        onToggle={() => setOpenSettings((current) => ({ ...current, commentsOnly: !current.commentsOnly }))}
+      >
         <div className="sd-section-head">
           <h2>Comments-Only Learning Areas</h2>
           <p>Choose 1 to 15 learning areas for classes marked Comments-only Result in Super Admin / School Information / Class Templates. Saved assessments keep their own labels, so changing this setup does not rewrite older results.</p>
@@ -866,8 +931,14 @@ function SchoolDashboard() {
         <div className="sd-actions">
           <button onClick={saveCommentOnlyCriteria} disabled={savingCommentOnlyCriteria}>{savingCommentOnlyCriteria ? "Saving..." : "Save Comments-Only Learning Areas"}</button>
         </div>
-      </section>
-      <section className="sd-card sd-result-publication">
+      </SettingsAccordion>
+      <SettingsAccordion
+        className="sd-result-publication"
+        title="RESULT"
+        description="Control whether the current term result is available to students."
+        open={openSettings.results}
+        onToggle={() => setOpenSettings((current) => ({ ...current, results: !current.results }))}
+      >
         <div className="sd-section-head">
           <h2>RESULT</h2>
           <p>Choose when the current term result should be available to students.</p>
@@ -899,9 +970,15 @@ function SchoolDashboard() {
             Cancel
           </button>
         </div>
-      </section>
+      </SettingsAccordion>
 
-      <section className="sd-card sd-session-control">
+      <SettingsAccordion
+        className="sd-session-control"
+        title="ACADEMIC SESSIONS"
+        description="Review and update the status of each academic session."
+        open={openSettings.sessions}
+        onToggle={() => setOpenSettings((current) => ({ ...current, sessions: !current.sessions }))}
+      >
         <div className="sd-section-head">
           <h2>ACADEMIC SESSIONS</h2>
           <p>After creating a session, confirm its status here. Setting a session current requires code 4722.</p>
@@ -949,7 +1026,8 @@ function SchoolDashboard() {
             </tbody>
           </table>
         </div>
-      </section>
+      </SettingsAccordion>
+      </> : null}
 
       {showResultPublicationConfirmation ? (
         <div className="sd-modal-backdrop" role="presentation">

@@ -591,6 +591,10 @@ class RegistrationController extends Controller
         UserCredentialStore::sync($user, $data['password'], $actorUserId);
 
         if ($importType === 'student') {
+            $class = SchoolClass::query()
+                ->where('school_id', $schoolId)
+                ->where('id', (int) $data['class_id'])
+                ->firstOrFail();
             $studentPayload = [
                 'user_id' => $user->id,
                 'school_id' => $schoolId,
@@ -602,12 +606,11 @@ class RegistrationController extends Controller
             if (Schema::hasColumn('students', 'education_level')) {
                 $studentPayload['education_level'] = $data['education_level'];
             }
+            if (Schema::hasColumn('students', 'first_registered_term_id')) {
+                $studentPayload['first_registered_term_id'] = $this->resolveCurrentSessionTermId($schoolId, (int) $class->academic_session_id);
+            }
 
             $student = Student::create($studentPayload);
-            $class = SchoolClass::query()
-                ->where('school_id', $schoolId)
-                ->where('id', (int) $data['class_id'])
-                ->firstOrFail();
             $this->enrollStudentInClassSession(
                 $schoolId,
                 $student,
@@ -1476,6 +1479,12 @@ class RegistrationController extends Controller
                     ];
                     if (Schema::hasColumn('students', 'education_level')) {
                         $studentPayload['education_level'] = $educationLevel;
+                    }
+                    if (Schema::hasColumn('students', 'first_registered_term_id') && $studentPlacement) {
+                        $studentPayload['first_registered_term_id'] = $this->resolveCurrentSessionTermId(
+                            $schoolId,
+                            (int) $studentPlacement['class']->academic_session_id
+                        );
                     }
 
                     $student = Student::create($studentPayload);
