@@ -691,6 +691,14 @@ class SchoolController extends Controller
             'by_level.*.ca_labels' => 'nullable|array|size:5',
             'by_level.*.ca_labels.*' => 'nullable|string|max:30',
             'by_level.*.exam_max' => 'required_with:by_level|integer|min:0|max:100',
+            'by_level.*.psychomotor_maxes' => 'nullable|array|size:5',
+            'by_level.*.psychomotor_maxes.*' => 'nullable|integer|min:0|max:100',
+            'by_level.*.psychomotor_labels' => 'nullable|array|size:5',
+            'by_level.*.psychomotor_labels.*' => 'nullable|string|max:30',
+            'by_level.*.quiz_max' => 'nullable|integer|min:0|max:100',
+            'by_level.*.quiz_label' => 'nullable|string|max:30',
+            'by_level.*.note_copying_max' => 'nullable|integer|min:0|max:100',
+            'by_level.*.note_copying_label' => 'nullable|string|max:30',
         ]);
 
         $normalizedClassTemplates = ClassTemplateSchema::normalize($school->class_templates);
@@ -699,6 +707,9 @@ class SchoolController extends Controller
         if (!empty($payload['by_level']) && is_array($payload['by_level'])) {
             $byLevel = [];
             $levelErrors = [];
+            $template = ResultPdfTemplate::normalize($school->result_template_config);
+            $layout = ($template['layout'] ?? 'compact') === 'classic' ? 'classic' : 'compact';
+            $templateProfile = $template['score_profile'] ?? [];
 
             foreach ($activeLevels as $levelKey) {
                 $submitted = $payload['by_level'][$levelKey] ?? null;
@@ -710,17 +721,22 @@ class SchoolController extends Controller
                 $caMaxes = array_map(fn ($value) => (int) $value, array_values($submitted['ca_maxes'] ?? []));
                 $caLabels = $this->normalizeCaLabels($submitted['ca_labels'] ?? []);
                 $examMax = (int) ($submitted['exam_max'] ?? 0);
-                $validationMessage = $this->validateAssessmentSchemaParts($caMaxes, $examMax);
+                $profile = [
+                    ...$templateProfile,
+                    ...$submitted,
+                    'ca_maxes' => $caMaxes,
+                    'ca_labels' => $caLabels,
+                    'exam_max' => $examMax,
+                    'layout' => $layout,
+                    'profile_version' => 1,
+                ];
+                $validationMessage = ResultPdfTemplate::validateScoreProfile($profile, $layout);
                 if ($validationMessage !== null) {
                     $levelErrors[] = "{$levelKey}: {$validationMessage}";
                     continue;
                 }
 
-                $byLevel[$levelKey] = AssessmentSchema::normalizeSchema([
-                    'ca_maxes' => $caMaxes,
-                    'ca_labels' => $caLabels,
-                    'exam_max' => $examMax,
-                ]);
+                $byLevel[$levelKey] = AssessmentSchema::normalizeSchema($profile);
             }
 
             if (!empty($levelErrors)) {

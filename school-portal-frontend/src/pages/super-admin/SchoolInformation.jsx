@@ -130,45 +130,64 @@ const toAbsoluteUrl = (u) => {
   return `${base}${u.startsWith("/") ? "" : "/"}${u}`;
 };
 
-const normalizeExamRecord = (record) => {
+const normalizeExamRecord = (record, template = DEFAULT_RESULT_TEMPLATE) => {
   const raw = record || {};
   const schema = raw.default && typeof raw.default === "object" ? raw.default : raw;
-  const caMaxes = Array.isArray(raw.ca_maxes) ? raw.ca_maxes : DEFAULT_EXAM_RECORD.ca_maxes;
-  const schemaCaMaxes = Array.isArray(schema.ca_maxes) ? schema.ca_maxes : caMaxes;
-  const caLabels = Array.isArray(schema.ca_labels)
-    ? schema.ca_labels
-    : Array.isArray(raw.ca_labels)
-      ? raw.ca_labels
-      : DEFAULT_EXAM_RECORD.ca_labels;
-  const normalizedCa = Array.from({ length: 5 }, (_, idx) => {
-    const value = Number(schemaCaMaxes[idx] || 0);
-    return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 0;
-  });
-  const normalizedLabels = Array.from({ length: 5 }, (_, idx) => {
-    const label = String(caLabels[idx] || "").trim();
-    return label ? label.slice(0, 30) : `CA${idx + 1}`;
-  });
-  const caTotal = normalizedCa.reduce((sum, v) => sum + v, 0);
-  const requestedExam = Number(schema.exam_max ?? 100 - caTotal);
-  const examMax = Number.isFinite(requestedExam) ? Math.max(0, Math.min(100, Math.round(requestedExam))) : 0;
+  const layout = template.layout === "classic" ? "classic" : "compact";
+  const templateProfile = normalizeScoreProfile(template.score_profile, layout);
+  const usesDedicatedProfile = Number(schema.profile_version || 0) >= 1;
+  const usesTemplateAllocation = !usesDedicatedProfile
+    && (layout === "classic" || Number(template.score_profile_version || 0) >= 1);
+  const allocationSource = usesTemplateAllocation ? templateProfile : schema;
+  const number = (value, fallback) => {
+    const parsed = Number(value ?? fallback);
+    return Number.isFinite(parsed) ? Math.max(0, Math.min(100, Math.round(parsed))) : fallback;
+  };
+  const values = (field, fallback, source = schema) =>
+    Array.from({ length: 5 }, (_, index) => number(source[field]?.[index], fallback[index]));
+  const labels = (field, fallback, source = schema) =>
+    Array.from({ length: 5 }, (_, index) => String(source[field]?.[index] || fallback[index]).trim().slice(0, 30) || fallback[index]);
+
+  const normalizedCa = values("ca_maxes", templateProfile.ca_maxes, allocationSource);
+  const normalizedLabels = labels("ca_labels", templateProfile.ca_labels, allocationSource);
+  const psychomotorMaxes = layout === "classic"
+    ? values("psychomotor_maxes", templateProfile.psychomotor_maxes, usesDedicatedProfile ? schema : templateProfile)
+    : [0, 0, 0, 0, 0];
+  const psychomotorLabels = layout === "classic"
+    ? labels("psychomotor_labels", templateProfile.psychomotor_labels, usesDedicatedProfile ? schema : templateProfile)
+    : templateProfile.psychomotor_labels;
+  const quizMax = layout === "classic"
+    ? number(usesDedicatedProfile ? schema.quiz_max : templateProfile.quiz_max, templateProfile.quiz_max)
+    : 0;
+  const noteCopyingMax = layout === "classic"
+    ? number(usesDedicatedProfile ? schema.note_copying_max : templateProfile.note_copying_max, templateProfile.note_copying_max)
+    : 0;
 
   return {
     ca_maxes: normalizedCa,
     ca_labels: normalizedLabels,
-    exam_max: caTotal + examMax === 100 ? examMax : Math.max(0, 100 - caTotal),
+    psychomotor_maxes: psychomotorMaxes,
+    psychomotor_labels: psychomotorLabels,
+    quiz_max: quizMax,
+    quiz_label: String((usesDedicatedProfile ? schema.quiz_label : templateProfile.quiz_label) || "Quiz").trim().slice(0, 30) || "Quiz",
+    note_copying_max: noteCopyingMax,
+    note_copying_label: String((usesDedicatedProfile ? schema.note_copying_label : templateProfile.note_copying_label) || "Note Copying").trim().slice(0, 30) || "Note Copying",
+    exam_max: number(allocationSource.exam_max, templateProfile.exam_max),
     total_max: 100,
+    layout,
+    profile_version: usesDedicatedProfile ? 1 : 0,
   };
 };
 
-const normalizeExamRecordsByLevel = (raw, levels = []) => {
-  const base = normalizeExamRecord(raw?.default || raw || DEFAULT_EXAM_RECORD);
+const normalizeExamRecordsByLevel = (raw, levels = [], template = DEFAULT_RESULT_TEMPLATE) => {
+  const base = normalizeExamRecord(raw?.default || raw || DEFAULT_EXAM_RECORD, template);
   const sourceByLevel = raw?.by_level && typeof raw.by_level === "object" ? raw.by_level : {};
   const byLevel = {};
 
   levels.forEach((level) => {
     const key = String(level?.key || "").trim();
     if (!key) return;
-    byLevel[key] = normalizeExamRecord(sourceByLevel[key] || base);
+    byLevel[key] = normalizeExamRecord(sourceByLevel[key] || base, template);
   });
 
   return {
@@ -313,7 +332,7 @@ export default function SchoolInformation() {
   const signatureInputRef = useRef(null);
   const historyInputRef = useRef(null);
 
-  const [examRecord, setExamRecord] = useState(() => normalizeExamRecordsByLevel(DEFAULT_EXAM_RECORD, []));
+  const [examRecord, setExamRecord] = useState(() => normalizeExamRecordsByLevel(DEFAULT_EXAM_RECORD, [], DEFAULT_RESULT_TEMPLATE));
   const [gradingRows, setGradingRows] = useState(() => normalizeGradingRows([]));
   const [resultTemplate, setResultTemplate] = useState(() => normalizeResultTemplate(DEFAULT_RESULT_TEMPLATE));
   const [classTemplates, setClassTemplates] = useState([]);
@@ -348,7 +367,8 @@ export default function SchoolInformation() {
         setContactPhone(brandingData.contact_phone ?? "");
         setPaystackSubaccountCode(brandingData.paystack_subaccount_code ?? "");
         setGradingRows(normalizeGradingRows(payload.grading_schema));
-        setResultTemplate(normalizeResultTemplate(payload.result_template_config));
+        const normalizedTemplate = normalizeResultTemplate(payload.result_template_config);
+        setResultTemplate(normalizedTemplate);
         const normalizedClassTemplates = normalizeTemplates(payload.class_templates);
         setClassTemplates(normalizedClassTemplates);
         setSchoolAdminActiveDevices(
@@ -358,7 +378,8 @@ export default function SchoolInformation() {
         setExamRecord(
           normalizeExamRecordsByLevel(
             payload.exam_record,
-            normalizedClassTemplates.filter((section) => section.enabled && section.key)
+            normalizedClassTemplates.filter((section) => section.enabled && section.key),
+            normalizedTemplate
           )
         );
       } catch (err) {
@@ -374,16 +395,15 @@ export default function SchoolInformation() {
   const examDraftSummaries = useMemo(() => {
     const summaries = {};
     activeEducationLevels.forEach((level) => {
-      const record = normalizeExamRecord(examRecord.by_level?.[level.key] || examRecord.default);
+      const record = normalizeExamRecord(examRecord.by_level?.[level.key] || examRecord.default, resultTemplate);
       const caTotal = record.ca_maxes.reduce((sum, val) => sum + Number(val || 0), 0);
       summaries[level.key] = {
         caTotal,
-        expectedExam: Math.max(0, 100 - caTotal),
-        total: caTotal + Number(record.exam_max || 0),
+        total: scoreProfileTotal(record, resultTemplate.layout),
       };
     });
     return summaries;
-  }, [activeEducationLevels, examRecord]);
+  }, [activeEducationLevels, examRecord, resultTemplate]);
 
   const pickFile = async (event, kind) => {
     const file = event.target.files?.[0] || null;
@@ -528,7 +548,7 @@ export default function SchoolInformation() {
     const parsed = Number(value);
     const sanitized = Number.isFinite(parsed) ? Math.max(0, Math.min(100, Math.round(parsed))) : 0;
     setExamRecord((prev) => {
-      const current = normalizeExamRecord(prev.by_level?.[levelKey] || prev.default);
+      const current = normalizeExamRecord(prev.by_level?.[levelKey] || prev.default, resultTemplate);
       const caMaxes = [...current.ca_maxes];
       caMaxes[index] = sanitized;
       return {
@@ -543,7 +563,7 @@ export default function SchoolInformation() {
 
   const updateExamDraftCaLabel = (levelKey, index, value) => {
     setExamRecord((prev) => {
-      const current = normalizeExamRecord(prev.by_level?.[levelKey] || prev.default);
+      const current = normalizeExamRecord(prev.by_level?.[levelKey] || prev.default, resultTemplate);
       const caLabels = [...current.ca_labels];
       caLabels[index] = String(value || "").slice(0, 30);
       return {
@@ -560,12 +580,36 @@ export default function SchoolInformation() {
     const parsed = Number(value);
     const sanitized = Number.isFinite(parsed) ? Math.max(0, Math.min(100, Math.round(parsed))) : 0;
     setExamRecord((prev) => {
-      const current = normalizeExamRecord(prev.by_level?.[levelKey] || prev.default);
+      const current = normalizeExamRecord(prev.by_level?.[levelKey] || prev.default, resultTemplate);
       return {
         ...prev,
         by_level: {
           ...(prev.by_level || {}),
           [levelKey]: { ...current, exam_max: sanitized },
+        },
+      };
+    });
+  };
+
+  const updateExamDraftProfile = (levelKey, field, value, index = null) => {
+    setExamRecord((prev) => {
+      const current = normalizeExamRecord(prev.by_level?.[levelKey] || prev.default, resultTemplate);
+      const numericFields = ["psychomotor_maxes", "quiz_max", "note_copying_max"];
+      const nextValue = numericFields.includes(field)
+        ? (() => {
+            const parsed = Number(value);
+            return Number.isFinite(parsed) ? Math.max(0, Math.min(100, Math.round(parsed))) : 0;
+          })()
+        : String(value || "").slice(0, 30);
+      const next = Array.isArray(current[field])
+        ? { ...current, [field]: current[field].map((item, itemIndex) => itemIndex === index ? nextValue : item) }
+        : { ...current, [field]: nextValue };
+
+      return {
+        ...prev,
+        by_level: {
+          ...(prev.by_level || {}),
+          [levelKey]: next,
         },
       };
     });
@@ -579,7 +623,7 @@ export default function SchoolInformation() {
 
     const byLevel = {};
     for (const level of activeEducationLevels) {
-      const record = normalizeExamRecord(examRecord.by_level?.[level.key] || examRecord.default);
+      const record = normalizeExamRecord(examRecord.by_level?.[level.key] || examRecord.default, resultTemplate);
       const caMaxes = Array.from({ length: 5 }, (_, idx) => {
         const n = Number(record.ca_maxes?.[idx] || 0);
         return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
@@ -590,27 +634,27 @@ export default function SchoolInformation() {
       });
       const examMaxRaw = Number(record.exam_max || 0);
       const examMax = Number.isFinite(examMaxRaw) ? Math.max(0, Math.min(100, Math.round(examMaxRaw))) : 0;
-      const caTotal = caMaxes.reduce((sum, val) => sum + val, 0);
-
-      if (caTotal <= 0) {
-        alert(`${level.label || level.key}: At least one CA score must be greater than zero.`);
+      const profile = {
+        ...record,
+        ca_maxes: caMaxes,
+        ca_labels: caLabels,
+        exam_max: examMax,
+        profile_version: 1,
+      };
+      if (scoreProfileTotal(profile, resultTemplate.layout) !== 100) {
+        alert(`${level.label || level.key}: The configured assessment allocation must total exactly 100.`);
         return;
       }
 
-      if (caTotal + examMax !== 100) {
-        alert(`${level.label || level.key}: Total of CA maxima and exam maximum must be exactly 100.`);
-        return;
-      }
-
-      byLevel[level.key] = { ca_maxes: caMaxes, ca_labels: caLabels, exam_max: examMax };
+      byLevel[level.key] = profile;
     }
 
     setSavingExamRecord(true);
     try {
       const payload = { by_level: byLevel };
       const res = await api.put(`/api/super-admin/schools/${schoolId}/information/exam-record`, payload);
-      setExamRecord(normalizeExamRecordsByLevel(res.data?.data || payload, activeEducationLevels));
-      alert("Exam records updated.");
+      setExamRecord(normalizeExamRecordsByLevel(res.data?.data || payload, activeEducationLevels, resultTemplate));
+      alert("Assessment structures updated.");
     } catch (err) {
       const apiMessage = err?.response?.data?.message;
       const firstValidationError = Object.values(err?.response?.data?.errors || {})
@@ -711,21 +755,30 @@ export default function SchoolInformation() {
   };
 
   const updateResultTemplate = (field, value) => {
-    setResultTemplate((prev) => normalizeResultTemplate({
-      ...prev,
+    const nextTemplate = normalizeResultTemplate({
+      ...resultTemplate,
       [field]: value,
       ...(field === "layout" ? { score_profile: defaultScoreProfile(value) } : {}),
-    }));
-  };
-
-  const updateScoreProfile = (field, value, index = null) => {
-    setResultTemplate((prev) => {
-      const profile = normalizeScoreProfile(prev.score_profile, prev.layout);
-      const next = Array.isArray(profile[field])
-        ? { ...profile, [field]: profile[field].map((item, itemIndex) => itemIndex === index ? value : item) }
-        : { ...profile, [field]: value };
-      return normalizeResultTemplate({ ...prev, score_profile: next });
     });
+    setResultTemplate(nextTemplate);
+
+    if (field === "layout") {
+      setExamRecord((prev) => {
+        const byLevel = Object.fromEntries(
+          activeEducationLevels.map((level) => {
+            const current = normalizeExamRecord(prev.by_level?.[level.key] || prev.default, resultTemplate);
+            // CA and exam remain the level's own configuration. Classic-only
+            // fields begin from the newly selected template defaults.
+            return [level.key, {
+              ca_maxes: current.ca_maxes,
+              ca_labels: current.ca_labels,
+              exam_max: current.exam_max,
+            }];
+          })
+        );
+        return normalizeExamRecordsByLevel({ default: prev.default, by_level: byLevel }, activeEducationLevels, nextTemplate);
+      });
+    }
   };
 
   const updateNestedResultTemplate = (group, field, value) => {
@@ -1155,7 +1208,91 @@ export default function SchoolInformation() {
         </div>
       </section>
 
-<section className="sai-card sai-result-template-card">
+      <section className="sai-card sai-level-assessment-card">
+        <h3>Assessment Structure by Education Level</h3>
+        <p className="sai-note">
+          Each level starts with this school's existing CA and examination setup. Use this section only where a level needs its own allocation. The selected PDF template controls whether the Compact or Classic Full fields are used.
+        </p>
+
+        {!activeEducationLevels.length ? (
+          <p className="sai-empty">Enable at least one education level in Class Templates before configuring assessments.</p>
+        ) : (
+          <div className="sai-level-assessment-list">
+            {activeEducationLevels.map((level) => {
+              const record = normalizeExamRecord(examRecord.by_level?.[level.key] || examRecord.default, resultTemplate);
+              const total = examDraftSummaries[level.key]?.total ?? scoreProfileTotal(record, resultTemplate.layout);
+              const isClassic = resultTemplate.layout === "classic";
+
+              return (
+                <article className="sai-template-option-card sai-level-assessment" key={level.key}>
+                  <div className="sai-level-assessment-heading">
+                    <div>
+                      <h4>{level.label || level.key}</h4>
+                      <p>{isClassic ? "Classic Full assessment structure" : "Compact assessment structure"}</p>
+                    </div>
+                    <strong className={total === 100 ? "sai-allocation-good" : "sai-allocation-error"}>{total} / 100</strong>
+                  </div>
+
+                  <div className="sai-grid">
+                    {Array.from({ length: 5 }, (_, index) => (
+                      <div className="sai-field" key={`${level.key}-ca-${index}`}>
+                        <label>CA {index + 1} name and maximum</label>
+                        <div className="sai-inline-fields">
+                          <input value={record.ca_labels[index]} maxLength={30} onChange={(e) => updateExamDraftCaLabel(level.key, index, e.target.value)} />
+                          <input type="number" min="0" max="100" value={record.ca_maxes[index]} onChange={(e) => updateExamDraftCa(level.key, index, e.target.value)} aria-label={`${level.label || level.key} CA ${index + 1} maximum`} />
+                        </div>
+                      </div>
+                    ))}
+                    <div className="sai-field">
+                      <label>Examination maximum</label>
+                      <input type="number" min="0" max="100" value={record.exam_max} onChange={(e) => updateExamDraftExam(level.key, e.target.value)} aria-label={`${level.label || level.key} examination maximum`} />
+                    </div>
+                  </div>
+
+                  {isClassic ? (
+                    <>
+                      <h4 className="sai-level-subheading">Psychomotor / Affective</h4>
+                      <div className="sai-grid">
+                        {Array.from({ length: 5 }, (_, index) => (
+                          <div className="sai-field" key={`${level.key}-psychomotor-${index}`}>
+                            <label>P{index + 1} name and maximum</label>
+                            <div className="sai-inline-fields">
+                              <input value={record.psychomotor_labels[index]} maxLength={30} onChange={(e) => updateExamDraftProfile(level.key, "psychomotor_labels", e.target.value, index)} />
+                              <input type="number" min="0" max="100" value={record.psychomotor_maxes[index]} onChange={(e) => updateExamDraftProfile(level.key, "psychomotor_maxes", e.target.value, index)} aria-label={`${level.label || level.key} P${index + 1} maximum`} />
+                            </div>
+                          </div>
+                        ))}
+                        <div className="sai-field">
+                          <label>Quiz / Reading name and maximum</label>
+                          <div className="sai-inline-fields">
+                            <input value={record.quiz_label} maxLength={30} onChange={(e) => updateExamDraftProfile(level.key, "quiz_label", e.target.value)} />
+                            <input type="number" min="0" max="100" value={record.quiz_max} onChange={(e) => updateExamDraftProfile(level.key, "quiz_max", e.target.value)} aria-label={`${level.label || level.key} quiz maximum`} />
+                          </div>
+                        </div>
+                        <div className="sai-field">
+                          <label>Note taking / copying name and maximum</label>
+                          <div className="sai-inline-fields">
+                            <input value={record.note_copying_label} maxLength={30} onChange={(e) => updateExamDraftProfile(level.key, "note_copying_label", e.target.value)} />
+                            <input type="number" min="0" max="100" value={record.note_copying_max} onChange={(e) => updateExamDraftProfile(level.key, "note_copying_max", e.target.value)} aria-label={`${level.label || level.key} note copying maximum`} />
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="sai-actions">
+          <button type="button" onClick={saveExamRecord} disabled={savingExamRecord || !activeEducationLevels.length}>
+            {savingExamRecord ? "Saving..." : "Save Assessment Structures"}
+          </button>
+        </div>
+      </section>
+
+      <section className="sai-card sai-result-template-card">
         <h3>Result PDF Template</h3>
         <p className="sai-note">
           Configure how this school&apos;s normal result PDF and cumulative result PDF should appear. The CA columns
@@ -1206,62 +1343,9 @@ export default function SchoolInformation() {
         </div>
 
 
-        <div className="sai-template-option-card">
-          <h4>Score Allocation: Total 100</h4>
-          <p className="sai-note">
-            {resultTemplate.layout === "classic"
-              ? "Classic Full starts P1–P5 at 2 marks each, Quiz at 5 and Note Copying at 5. You may change every allocation, as long as the full total remains 100."
-              : "Choose the five CA and Exam maximums. They must add up to exactly 100."}
-          </p>
-          <div className="sai-grid">
-            {Array.from({ length: 5 }, (_, index) => (
-              <div className="sai-field" key={`profile-ca-${index}`}>
-                <label>CA {index + 1} name and maximum</label>
-                <div className="sai-inline-fields">
-                  <input value={resultTemplate.score_profile.ca_labels[index]} maxLength={30} onChange={(e) => updateScoreProfile("ca_labels", e.target.value, index)} />
-                  <input type="number" min="0" max="80" value={resultTemplate.score_profile.ca_maxes[index]} onChange={(e) => updateScoreProfile("ca_maxes", e.target.value, index)} aria-label={`CA ${index + 1} maximum`} />
-                </div>
-              </div>
-            ))}
-            <div className="sai-field">
-              <label>Examination maximum</label>
-              <input type="number" min="0" max="80" value={resultTemplate.score_profile.exam_max} onChange={(e) => updateScoreProfile("exam_max", e.target.value)} aria-label="Examination maximum" />
-            </div>
-          </div>
-          {resultTemplate.layout === "classic" ? (
-            <>
-              <h4>Psychomotor / Affective</h4>
-              <div className="sai-grid">
-                {Array.from({ length: 5 }, (_, index) => (
-                  <div className="sai-field" key={`profile-psy-${index}`}>
-                    <label>P{index + 1} name and maximum</label>
-                    <div className="sai-inline-fields">
-                      <input value={resultTemplate.score_profile.psychomotor_labels[index]} maxLength={30} onChange={(e) => updateScoreProfile("psychomotor_labels", e.target.value, index)} />
-                    <input type="number" min="0" max="100" value={resultTemplate.score_profile.psychomotor_maxes[index]} onChange={(e) => updateScoreProfile("psychomotor_maxes", e.target.value, index)} aria-label={`P${index + 1} maximum`} />
-                    </div>
-                  </div>
-                ))}
-                <div className="sai-field">
-                  <label>Quiz / Reading field name and maximum</label>
-                  <div className="sai-inline-fields">
-                    <input value={resultTemplate.score_profile.quiz_label} maxLength={30} onChange={(e) => updateScoreProfile("quiz_label", e.target.value)} />
-                    <input type="number" min="0" max="100" value={resultTemplate.score_profile.quiz_max} onChange={(e) => updateScoreProfile("quiz_max", e.target.value)} aria-label="Quiz maximum" />
-                  </div>
-                </div>
-                <div className="sai-field">
-                  <label>Note taking / copying field name and maximum</label>
-                  <div className="sai-inline-fields">
-                    <input value={resultTemplate.score_profile.note_copying_label} maxLength={30} onChange={(e) => updateScoreProfile("note_copying_label", e.target.value)} />
-                    <input type="number" min="0" max="100" value={resultTemplate.score_profile.note_copying_max} onChange={(e) => updateScoreProfile("note_copying_max", e.target.value)} aria-label="Note copying maximum" />
-                  </div>
-                </div>
-              </div>
-            </>
-          ) : null}
-          <p className={`sai-note ${scoreProfileTotal(resultTemplate.score_profile, resultTemplate.layout) === 100 ? "" : "sai-note--error"}`}>
-            Configured allocation: {scoreProfileTotal(resultTemplate.score_profile, resultTemplate.layout)} / 100. Saving is allowed only at 100.
-          </p>
-        </div>
+        <p className="sai-note">
+          Change the layout here, then configure score names and maximums for each education level above. Existing result records keep the assessment profile saved with them.
+        </p>
         <div className="sai-result-template-grid">
           <div className="sai-template-option-card">
             <h4>Visible Sections</h4>

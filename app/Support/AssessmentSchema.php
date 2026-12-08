@@ -164,17 +164,52 @@ class AssessmentSchema
         $levelSchema = self::schemaForLevel($raw, $level);
         $template = ResultPdfTemplate::normalize($templateRaw);
 
-        // Older saved classic templates still need their classic scoring fields.
-        if (
-            (int) ($template['score_profile_version'] ?? 0) < 1
-            && ($template['layout'] ?? 'compact') !== 'classic'
-        ) {
-            return $levelSchema;
+        // Preserve historical behaviour until a level has explicitly been
+        // saved in the new editor. This keeps existing school templates and
+        // already-entered records safe during the upgrade.
+        if ((int) ($levelSchema['profile_version'] ?? 0) < 1) {
+            if (
+                (int) ($template['score_profile_version'] ?? 0) < 1
+                && ($template['layout'] ?? 'compact') !== 'classic'
+            ) {
+                return $levelSchema;
+            }
+
+            $profile = $template['score_profile'] ?? [];
+            $profile['layout'] = ($template['layout'] ?? 'compact') === 'classic' ? 'classic' : 'compact';
+            $profile['profile_version'] = 1;
+            $profile['comments_only'] = false;
+
+            return self::normalizeSchema($profile);
         }
 
         $profile = $template['score_profile'] ?? [];
+
+        // The selected template controls the visual layout. Each education
+        // level owns its assessment allocation, so CA and exam settings are
+        // never overwritten by the school-wide template profile.
+        foreach (['ca_maxes', 'ca_labels', 'exam_max'] as $field) {
+            if (array_key_exists($field, $levelSchema)) {
+                $profile[$field] = $levelSchema[$field];
+            }
+        }
+
+        if ((int) ($levelSchema['profile_version'] ?? 0) >= 1) {
+            foreach ([
+                'psychomotor_maxes',
+                'psychomotor_labels',
+                'quiz_max',
+                'quiz_label',
+                'note_copying_max',
+                'note_copying_label',
+            ] as $field) {
+                if (array_key_exists($field, $levelSchema)) {
+                    $profile[$field] = $levelSchema[$field];
+                }
+            }
+        }
         $profile['layout'] = ($template['layout'] ?? 'compact') === 'classic' ? 'classic' : 'compact';
-        $profile['profile_version'] = 1;
+        $profile['profile_version'] = max(0, (int) ($levelSchema['profile_version'] ?? 0));
         // Result mode is now selected by the individual class template, not its whole level.
         $profile['comments_only'] = false;
 

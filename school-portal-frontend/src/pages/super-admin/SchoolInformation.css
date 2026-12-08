@@ -812,6 +812,63 @@
     linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
 }
 
+.sai-level-assessment-card {
+  border-color: #bbf7d0;
+  background:
+    linear-gradient(140deg, rgba(240, 253, 244, 0.96), rgba(255, 255, 255, 0.98));
+}
+
+.sai-level-assessment-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.sai-level-assessment {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.sai-level-assessment-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.sai-level-assessment-heading h4 {
+  margin-bottom: 3px;
+}
+
+.sai-level-assessment-heading p {
+  margin: 0;
+  color: #475569;
+  font-size: 0.86rem;
+}
+
+.sai-allocation-good,
+.sai-allocation-error {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
+
+.sai-allocation-good {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.sai-allocation-error {
+  color: #b42318;
+  background: #fee4e2;
+}
+
+.sai-level-subheading {
+  margin: 18px 0 0;
+  color: #0f172a;
+}
+
 .sai-result-template-grid {
   margin-top: 14px;
   display: grid;
