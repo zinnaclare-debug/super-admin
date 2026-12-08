@@ -335,6 +335,7 @@ export default function SchoolInformation() {
   const [examRecord, setExamRecord] = useState(() => normalizeExamRecordsByLevel(DEFAULT_EXAM_RECORD, [], DEFAULT_RESULT_TEMPLATE));
   const [gradingRows, setGradingRows] = useState(() => normalizeGradingRows([]));
   const [resultTemplate, setResultTemplate] = useState(() => normalizeResultTemplate(DEFAULT_RESULT_TEMPLATE));
+  const [savedTemplateLayout, setSavedTemplateLayout] = useState(DEFAULT_RESULT_TEMPLATE.layout);
   const [classTemplates, setClassTemplates] = useState([]);
   const [behaviourRatingFormat, setBehaviourRatingFormat] = useState("number");
   const activeEducationLevels = useMemo(
@@ -369,6 +370,7 @@ export default function SchoolInformation() {
         setGradingRows(normalizeGradingRows(payload.grading_schema));
         const normalizedTemplate = normalizeResultTemplate(payload.result_template_config);
         setResultTemplate(normalizedTemplate);
+        setSavedTemplateLayout(normalizedTemplate.layout);
         const normalizedClassTemplates = normalizeTemplates(payload.class_templates);
         setClassTemplates(normalizedClassTemplates);
         setSchoolAdminActiveDevices(
@@ -621,6 +623,11 @@ export default function SchoolInformation() {
       return;
     }
 
+    if (resultTemplate.layout !== savedTemplateLayout) {
+      alert("Save the Result PDF Template layout first, then save the assessment structures for each education level.");
+      return;
+    }
+
     const byLevel = {};
     for (const level of activeEducationLevels) {
       const record = normalizeExamRecord(examRecord.by_level?.[level.key] || examRecord.default, resultTemplate);
@@ -798,7 +805,9 @@ export default function SchoolInformation() {
     setSavingResultTemplate(true);
     try {
       const res = await api.put(`/api/super-admin/schools/${schoolId}/information/result-template`, payload);
-      setResultTemplate(normalizeResultTemplate(res.data?.data || payload));
+      const savedTemplate = normalizeResultTemplate(res.data?.data || payload);
+      setResultTemplate(savedTemplate);
+      setSavedTemplateLayout(savedTemplate.layout);
       alert("Result PDF template updated.");
     } catch (err) {
       const apiMessage = err?.response?.data?.message;
