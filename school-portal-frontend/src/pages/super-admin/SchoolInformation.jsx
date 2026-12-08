@@ -557,7 +557,7 @@ export default function SchoolInformation() {
         ...prev,
         by_level: {
           ...(prev.by_level || {}),
-          [levelKey]: { ...current, ca_maxes: caMaxes },
+          [levelKey]: { ...current, ca_maxes: caMaxes, profile_version: 1 },
         },
       };
     });
@@ -572,7 +572,7 @@ export default function SchoolInformation() {
         ...prev,
         by_level: {
           ...(prev.by_level || {}),
-          [levelKey]: { ...current, ca_labels: caLabels },
+          [levelKey]: { ...current, ca_labels: caLabels, profile_version: 1 },
         },
       };
     });
@@ -587,7 +587,7 @@ export default function SchoolInformation() {
         ...prev,
         by_level: {
           ...(prev.by_level || {}),
-          [levelKey]: { ...current, exam_max: sanitized },
+          [levelKey]: { ...current, exam_max: sanitized, profile_version: 1 },
         },
       };
     });
@@ -611,7 +611,7 @@ export default function SchoolInformation() {
         ...prev,
         by_level: {
           ...(prev.by_level || {}),
-          [levelKey]: next,
+          [levelKey]: { ...next, profile_version: 1 },
         },
       };
     });
