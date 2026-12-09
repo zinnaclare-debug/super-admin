@@ -365,7 +365,12 @@ class ClassProgressController extends Controller
             ->where('enrollments.class_id', $classId)
             ->where('enrollments.term_id', $termId)
             ->whereIn('enrollments.student_id', $studentIds)
-            ->where('term_subjects.school_id', $schoolId);
+            ->where('term_subjects.school_id', $schoolId)
+            // Keep this aligned with the staff result list: a retired
+            // subject is no longer awaiting score entry.
+            ->when(Schema::hasColumn('term_subjects', 'is_active'), function ($query) {
+                $query->where('term_subjects.is_active', true);
+            });
 
         if (Schema::hasColumn('enrollments', 'school_id')) {
             $query->where('enrollments.school_id', $schoolId);
@@ -387,7 +392,7 @@ class ClassProgressController extends Controller
             ->groupBy('enrollments.student_id')
             ->selectRaw('enrollments.student_id as student_id')
             ->selectRaw('COUNT(DISTINCT term_subjects.id) as assigned_subject_count')
-            ->selectRaw("SUM(CASE WHEN results.id IS NOT NULL AND (results.ca IS NOT NULL OR results.exam IS NOT NULL OR (results.created_at IS NOT NULL AND results.updated_at IS NOT NULL AND results.updated_at <> results.created_at)) THEN 1 ELSE 0 END) as graded_subject_count")
+            ->selectRaw('SUM(CASE WHEN results.id IS NOT NULL THEN 1 ELSE 0 END) as graded_subject_count')
             ->get();
 
         $map = [];

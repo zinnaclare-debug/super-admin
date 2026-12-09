@@ -49,6 +49,61 @@
   margin: 0;
 }
 
+.sai-collapsible-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.sai-collapse-toggle {
+  width: 100%;
+  border: 0;
+  background: linear-gradient(135deg, #ffffff, #f8fbff);
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.sai-collapse-toggle:hover {
+  background: #f1f5f9;
+}
+
+.sai-collapse-title,
+.sai-collapse-description {
+  display: block;
+}
+
+.sai-collapse-title {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.sai-collapse-description {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.sai-collapse-state {
+  flex: 0 0 auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 5px 10px;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.sai-collapsible-body {
+  border-top: 1px solid #e2e8f0;
+  padding: 14px;
+}
+
 .sai-section-head {
   display: flex;
   justify-content: space-between;
@@ -545,6 +600,122 @@
   padding: 0 4px;
 }
 
+.sai-class-template-list {
+  display: grid;
+  gap: 12px;
+}
+
+.sai-class-template-card {
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.sai-class-template-head {
+  min-height: 48px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fbff;
+}
+
+.sai-mini-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sai-mini-toggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #0f766e;
+}
+
+.sai-mini-toggle--comment {
+  color: #7c2d12;
+}
+
+.sai-compact-field {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(130px, 260px);
+  align-items: center;
+  gap: 7px;
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.sai-compact-field input,
+.sai-class-name-input,
+.sai-department-input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 0.82rem;
+  line-height: 1.2;
+  padding: 7px 8px;
+}
+
+.sai-class-template-rows {
+  display: grid;
+}
+
+.sai-class-template-row {
+  display: grid;
+  grid-template-columns: 24px auto minmax(140px, 0.85fr) minmax(290px, 1.4fr);
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 7px 10px;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.sai-class-template-row:last-child {
+  border-bottom: 0;
+}
+
+.sai-class-row-number {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.sai-class-row-options {
+  display: grid;
+  grid-template-columns: auto minmax(120px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.sai-class-template-help {
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
 .sai-template-comments small {
   color: #64748b;
   font-size: 12px;
@@ -578,6 +749,32 @@
 
   .sai-template-line > :first-child {
     border-top: 0;
+  }
+
+  .sai-collapse-toggle {
+    padding: 13px;
+  }
+
+  .sai-collapse-description {
+    font-size: 0.76rem;
+  }
+
+  .sai-collapsible-body {
+    padding: 12px;
+  }
+
+  .sai-class-template-row {
+    grid-template-columns: 22px auto minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .sai-class-row-options {
+    grid-column: 2 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sai-mini-toggle--comment {
+    grid-column: 1 / -1;
   }
 }
 

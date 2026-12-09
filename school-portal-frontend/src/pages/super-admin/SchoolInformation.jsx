@@ -123,6 +123,28 @@ const normalizeGradingRows = (rows) =>
     })
   );
 
+function CollapsibleSection({ title, description, className = "", children, defaultOpen = true }) {
+  const [open, setOpen] = useState(defaultOpen);
+
+  return (
+    <section className={`sai-card sai-collapsible-card ${className}`.trim()}>
+      <button
+        type="button"
+        className="sai-collapse-toggle"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+      >
+        <span>
+          <span className="sai-collapse-title">{title}</span>
+          {description ? <span className="sai-collapse-description">{description}</span> : null}
+        </span>
+        <span className="sai-collapse-state">{open ? "Hide" : "Show"}</span>
+      </button>
+      {open ? <div className="sai-collapsible-body">{children}</div> : null}
+    </section>
+  );
+}
+
 const toAbsoluteUrl = (u) => {
   if (!u) return "";
   if (/^(https?:\/\/|blob:|data:)/i.test(u)) return u;
@@ -1217,11 +1239,11 @@ export default function SchoolInformation() {
         </div>
       </section>
 
-      <section className="sai-card sai-level-assessment-card">
-        <h3>Assessment Structure by Education Level</h3>
-        <p className="sai-note">
-          Each level starts with this school's existing CA and examination setup. Use this section only where a level needs its own allocation. The selected PDF template controls whether the Compact or Classic Full fields are used.
-        </p>
+      <CollapsibleSection
+        title="Assessment Structure by Education Level"
+        description="Configure the Compact or Classic Full allocation for each enabled education level."
+        className="sai-level-assessment-card"
+      >
 
         {!activeEducationLevels.length ? (
           <p className="sai-empty">Enable at least one education level in Class Templates before configuring assessments.</p>
@@ -1299,14 +1321,13 @@ export default function SchoolInformation() {
             {savingExamRecord ? "Saving..." : "Save Assessment Structures"}
           </button>
         </div>
-      </section>
+      </CollapsibleSection>
 
-      <section className="sai-card sai-result-template-card">
-        <h3>Result PDF Template</h3>
-        <p className="sai-note">
-          Configure how this school&apos;s normal result PDF and cumulative result PDF should appear. The CA columns
-          still come from the school&apos;s exam records above.
-        </p>
+      <CollapsibleSection
+        title="Result PDF Template"
+        description="Choose the result layout and its visible PDF sections."
+        className="sai-result-template-card"
+      >
 
         <div className="sai-grid">
           <div className="sai-field">
@@ -1451,115 +1472,58 @@ export default function SchoolInformation() {
             {savingResultTemplate ? "Saving..." : "Save Result PDF Template"}
           </button>
         </div>
-      </section>
+      </CollapsibleSection>
 
-      <section className="sai-card">
-        <h3>Class Templates</h3>
-        <p className="sai-note">
-          Configure levels, classes, and departments per class row. Use comma (,) for bulk department input.
-        </p>
+      <CollapsibleSection
+        title="Class Templates"
+        description="Configure levels, classes, departments, and comments-only classes."
+      >
 
-        <div className="sai-template-table">
-          <div className="sai-template-header">
-            <div>Level Setup</div>
-            <div>Class Setup</div>
-            <div>Department Setup</div>
-            <div>Comments-only Result</div>
-          </div>
-
+        <div className="sai-class-template-list">
           {classTemplates.map((section, sectionIndex) => (
-              <div className="sai-template-line" key={section.key || sectionIndex}>
-                <div className="sai-template-level">
-                  <label className="sai-check">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(section.enabled)}
-                      onChange={(e) => updateSection(sectionIndex, { enabled: e.target.checked })}
-                    />
-                    <span>Enable Level</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={section.label || ""}
-                    onChange={(e) => updateSection(sectionIndex, { label: e.target.value })}
-                    placeholder={section.key}
-                  />
-                </div>
+            <article className="sai-class-template-card" key={section.key || sectionIndex}>
+              <header className="sai-class-template-head">
+                <label className="sai-mini-toggle">
+                  <input type="checkbox" checked={Boolean(section.enabled)} onChange={(e) => updateSection(sectionIndex, { enabled: e.target.checked })} />
+                  <span>Active</span>
+                </label>
+                <label className="sai-compact-field">
+                  <span>Education level</span>
+                  <input type="text" value={section.label || ""} onChange={(e) => updateSection(sectionIndex, { label: e.target.value })} placeholder={section.key} />
+                </label>
+              </header>
 
-                <div className="sai-template-classes">
-                  {(section.classes || []).map((row, classIndex) => {
-                    const classRow = normalizeClassRow(row);
-                    return (
-                      <div key={`${section.key}-${classIndex}`} className="sai-template-row">
-                        <label className="sai-check">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(classRow.enabled)}
-                            onChange={(e) => updateClassEnabled(sectionIndex, classIndex, e.target.checked)}
-                            disabled={!section.enabled}
-                          />
-                          <span>Show</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={classRow.name || ""}
-                          onChange={(e) => updateClassName(sectionIndex, classIndex, e.target.value)}
-                          placeholder={`${section.label || section.key} ${classIndex + 1}`}
-                          disabled={!section.enabled}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+              <div className="sai-class-template-rows">
+                {(section.classes || []).map((row, classIndex) => {
+                  const classRow = normalizeClassRow(row);
+                  const disabled = !section.enabled || !classRow.enabled;
 
-                <div className="sai-template-departments">
-                  {(section.classes || []).map((row, classIndex) => {
-                    const classRow = normalizeClassRow(row);
-                    return (
-                      <div key={`${section.key}-department-${classIndex}`} className="sai-template-row">
-                        <label className="sai-check">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(classRow.department_enabled)}
-                            onChange={(e) =>
-                              updateClassDepartmentEnabled(sectionIndex, classIndex, e.target.checked)
-                            }
-                            disabled={!section.enabled || !classRow.enabled}
-                          />
-                          <span>Enable</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={classRow.department_input}
-                          onChange={(e) => updateClassDepartmentInput(sectionIndex, classIndex, e.target.value)}
-                          placeholder="Gold, Diamond, Silver"
-                          disabled={!section.enabled || !classRow.enabled}
-                        />
-                      </div>
-                    );
-                  })}
-                  <small>Each class has its own department list.</small>
-                </div>
-
-                <div className="sai-template-comments">
-                  {(section.classes || []).map((row, classIndex) => {
-                    const classRow = normalizeClassRow(row);
-                    return (
-                      <label key={`${section.key}-comments-${classIndex}`} className="sai-check sai-template-comment-check">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(classRow.comments_only)}
-                          onChange={(e) => updateClassCommentsOnly(sectionIndex, classIndex, e.target.checked)}
-                          disabled={!section.enabled || !classRow.enabled}
-                        />
-                        <span>{classRow.name || `Class ${classIndex + 1}`}</span>
+                  return (
+                    <div className="sai-class-template-row" key={`${section.key}-${classIndex}`}>
+                      <span className="sai-class-row-number">{classIndex + 1}</span>
+                      <label className="sai-mini-toggle">
+                        <input type="checkbox" checked={Boolean(classRow.enabled)} onChange={(e) => updateClassEnabled(sectionIndex, classIndex, e.target.checked)} disabled={!section.enabled} />
+                        <span>Class</span>
                       </label>
-                    );
-                  })}
-                  <small>Use assessment sheets with written learning-area observations instead of numeric scores.</small>
-                </div>
+                      <input className="sai-class-name-input" type="text" value={classRow.name || ""} onChange={(e) => updateClassName(sectionIndex, classIndex, e.target.value)} placeholder={`${section.label || section.key} ${classIndex + 1}`} disabled={!section.enabled} aria-label={`Class ${classIndex + 1} name`} />
+                      <div className="sai-class-row-options">
+                        <label className="sai-mini-toggle">
+                          <input type="checkbox" checked={Boolean(classRow.department_enabled)} onChange={(e) => updateClassDepartmentEnabled(sectionIndex, classIndex, e.target.checked)} disabled={disabled} />
+                          <span>Departments</span>
+                        </label>
+                        <input className="sai-department-input" type="text" value={classRow.department_input} onChange={(e) => updateClassDepartmentInput(sectionIndex, classIndex, e.target.value)} placeholder="e.g. Gold, Diamond" disabled={disabled || !classRow.department_enabled} aria-label={`${classRow.name || `Class ${classIndex + 1}`} departments`} />
+                        <label className="sai-mini-toggle sai-mini-toggle--comment">
+                          <input type="checkbox" checked={Boolean(classRow.comments_only)} onChange={(e) => updateClassCommentsOnly(sectionIndex, classIndex, e.target.checked)} disabled={disabled} />
+                          <span>Comments only</span>
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+              <p className="sai-class-template-help">Departments are optional and apply only to this class. Comments-only classes use written learning-area observations instead of numeric scores.</p>
+            </article>
+          ))}
         </div>
 
         <div className="sai-actions">
@@ -1585,12 +1549,16 @@ export default function SchoolInformation() {
             {savingBehaviourRatingFormat ? "Saving..." : "Save Behaviour Rating Format"}
           </button>
         </div>
-      </section>
+      </CollapsibleSection>
 
-      <section className="sai-card sai-history-card">
+      <CollapsibleSection
+        title="Past Student History Import"
+        description="Import previous sessions, students, subjects, results, and graduation records from CSV."
+        className="sai-history-card"
+        defaultOpen={false}
+      >
         <div className="sai-section-head">
           <div>
-            <h3>Past Student History Import</h3>
             <p className="sai-note">
               Upload an Excel-compatible CSV broadsheet to migrate old sessions, classes, students, subjects,
               results, and graduation status into this school.
@@ -1796,7 +1764,7 @@ export default function SchoolInformation() {
             ) : null}
           </div>
         ) : null}
-      </section>
+      </CollapsibleSection>
     </div>
   );
 }
