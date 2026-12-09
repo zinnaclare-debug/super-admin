@@ -20,6 +20,7 @@ export default function ClassSubjects() {
   const [retiringSubject, setRetiringSubject] = useState(null);
   const [retireTermIds, setRetireTermIds] = useState([]);
   const [retiring, setRetiring] = useState(false);
+  const [restoringSubjectId, setRestoringSubjectId] = useState(null);
 
   // create modal-ish section
   const [bulkSubjects, setBulkSubjects] = useState(createEmptyBulkRows);
@@ -181,6 +182,24 @@ export default function ClassSubjects() {
     }
   };
 
+  const restoreSubject = async (subject) => {
+    if (!subject?.id || !selectedTermId) return;
+
+    setRestoringSubjectId(subject.id);
+    try {
+      const res = await api.patch(
+        `/api/school-admin/classes/${classId}/subjects/${subject.id}/restoration`,
+        { term_ids: [selectedTermId] }
+      );
+      alert(res.data?.message || "Subject restored");
+      await loadSubjects(selectedTermId);
+    } catch (e) {
+      alert(e?.response?.data?.message || "Failed to restore subject");
+    } finally {
+      setRestoringSubjectId(null);
+    }
+  };
+
   if (loading) return <p>Loading...</p>;
 
   return (
@@ -220,51 +239,72 @@ export default function ClassSubjects() {
                 <th style={{ width: 70 }}>S/N</th>
                 <th>Course</th>
                 <th style={{ width: 160 }}>Code</th>
+                <th style={{ width: 110 }}>Status</th>
                 <th style={{ width: 280 }}>Action</th>
               </tr>
             </thead>
             <tbody>
-              {subjects.map((s, idx) => (
-                <tr key={s.id}>
+              {subjects.map((s, idx) => {
+                const retired = Number(s.is_active) === 0;
+
+                return (
+                <tr className={retired ? "academic-inner__subject-row--retired" : ""} key={s.id}>
                   <td>{idx + 1}</td>
                   <td>{s.name}</td>
                   <td>{s.code || "-"}</td>
                   <td>
+                    <span className={`academic-inner__subject-status${retired ? " academic-inner__subject-status--retired" : ""}`}>
+                      {retired ? "Retired" : "Active"}
+                    </span>
+                  </td>
+                  <td>
                     <div className="academic-inner__action-cell">
-                      <button
-                        className="payx-btn payx-btn--soft"
-                        onClick={() =>
-                          navigate(`/school/admin/academics/classes/${classId}/terms/${selectedTermId}/subjects/${s.id}/cbt`)
-                        }
-                        disabled={!selectedTermId}
-                      >
-                        CBT
-                      </button>
-                      <button className="payx-btn payx-btn--soft" onClick={() => startEditSubject(s)}>Edit</button>
-                      <button
-                        className="payx-btn"
-                        onClick={() =>
-                          navigate(
-                            `/school/admin/academics/classes/${classId}/terms/${selectedTermId}/subjects/${s.id}/students`
-                          )
-                        }
-                        disabled={!selectedTermId}
-                      >
-                        Students
-                      </button>
-                      <button
-                        className="payx-btn academic-inner__danger"
-                        onClick={() => startRetirement(s)}
-                      >
-                        Retire
-                      </button>
+                      {retired ? (
+                        <button
+                          className="payx-btn academic-inner__restore"
+                          onClick={() => restoreSubject(s)}
+                          disabled={restoringSubjectId === s.id || !selectedTermId}
+                        >
+                          {restoringSubjectId === s.id ? "Restoring..." : "Restore"}
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            className="payx-btn payx-btn--soft"
+                            onClick={() =>
+                              navigate(`/school/admin/academics/classes/${classId}/terms/${selectedTermId}/subjects/${s.id}/cbt`)
+                            }
+                            disabled={!selectedTermId}
+                          >
+                            CBT
+                          </button>
+                          <button className="payx-btn payx-btn--soft" onClick={() => startEditSubject(s)}>Edit</button>
+                          <button
+                            className="payx-btn"
+                            onClick={() =>
+                              navigate(
+                                `/school/admin/academics/classes/${classId}/terms/${selectedTermId}/subjects/${s.id}/students`
+                              )
+                            }
+                            disabled={!selectedTermId}
+                          >
+                            Students
+                          </button>
+                          <button
+                            className="payx-btn academic-inner__danger"
+                            onClick={() => startRetirement(s)}
+                          >
+                            Retire
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
-              ))}
+              )})}
               {subjects.length === 0 && (
                 <tr>
-                  <td colSpan="4">No courses yet for this term.</td>
+                  <td colSpan="5">No courses yet for this term.</td>
                 </tr>
               )}
             </tbody>

@@ -142,8 +142,16 @@ class AcademicsController extends Controller
         // If term_subjects has school_id column (your new migration), we use it.
         $hasSchoolId = Schema::hasColumn('term_subjects', 'school_id');
 
+        $columns = ['subjects.id', 'subjects.name', 'subjects.code'];
+        if (Schema::hasColumn('term_subjects', 'is_active')) {
+            // School administrators must be able to see a retired subject so
+            // they can restore it. Staff-facing queries still use active only.
+            $columns[] = 'term_subjects.is_active';
+            $columns[] = 'term_subjects.retired_at';
+        }
+
         $query = Subject::query()
-            ->select('subjects.id', 'subjects.name', 'subjects.code')
+            ->select($columns)
             ->join('term_subjects', 'term_subjects.subject_id', '=', 'subjects.id')
             ->where('term_subjects.class_id', $class->id)
             ->where('term_subjects.term_id', $term->id)
@@ -153,8 +161,6 @@ class AcademicsController extends Controller
         if ($hasSchoolId) {
             $query->where('term_subjects.school_id', $schoolId);
         }
-
-        $this->onlyActiveTermSubjects($query);
 
         $items = $query->get();
 
@@ -506,6 +512,77 @@ public function termCourses(Request $request, SchoolClass $class, Term $term)
                 'meta' => ['retired_term_subjects' => $assignments->count()],
             ]);
         });
+    }
+
+    /**
+     * Restore a subject to selected current/future terms without changing
+     * historical result, transcript, or student-result data.
+     */
+    public function restoreSubject(Request $request, SchoolClass $class, Subject $subject)
+    {
+        $schoolId = (int) $request->user()->school_id;
+        abort_unless((int) $class->school_id === $schoolId, 403);
+        abort_unless((int) $subject->school_id === $schoolId, 403);
+
+        if (!Schema::hasColumn('term_subjects', 'is_active')) {
+            return response()->json([
+                'message' => 'The subject retirement update is not installed yet. Run the database migration first.',
+            ], 503);
+        }
+
+        $payload = $request->validate([
+            'term_ids' => 'required|array|min:1',
+            'term_ids.*' => 'integer',
+        ]);
+
+        $terms = Term::query()
+            ->where('school_id', $schoolId)
+            ->where('academic_session_id', (int) $class->academic_session_id)
+            ->orderBy('id')
+            ->get(['id', 'name', 'is_current']);
+        $requestedIds = collect($payload['term_ids'])->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $knownTermIds = $terms->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        if (!empty(array_diff($requestedIds, $knownTermIds))) {
+            return response()->json(['message' => 'One or more selected terms do not belong to this class session.'], 422);
+        }
+
+        $currentTermIndex = $terms->search(fn (Term $term) => (bool) $term->is_current);
+        if ($currentTermIndex === false) {
+            return response()->json(['message' => 'Set the current term before restoring a subject.'], 422);
+        }
+
+        $pastTermIds = $terms->take($currentTermIndex)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (!empty(array_intersect($requestedIds, $pastTermIds))) {
+            return response()->json([
+                'message' => 'Past-term subjects are protected and cannot be changed.',
+            ], 422);
+        }
+
+        $assignments = TermSubject::query()
+            ->where('class_id', (int) $class->id)
+            ->where('subject_id', (int) $subject->id)
+            ->whereIn('term_id', $requestedIds)
+            ->where('is_active', false)
+            ->when(Schema::hasColumn('term_subjects', 'school_id'), fn ($query) => $query->where('school_id', $schoolId))
+            ->get();
+
+        if ($assignments->isEmpty()) {
+            return response()->json(['message' => 'This subject is already active for the selected terms.'], 422);
+        }
+
+        foreach ($assignments as $assignment) {
+            $assignment->update([
+                'is_active' => true,
+                'retired_at' => null,
+                'retired_by_user_id' => null,
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'Subject restored for the selected terms. Historical records were not changed.',
+            'meta' => ['restored_term_subjects' => $assignments->count()],
+        ]);
     }
 
     /**

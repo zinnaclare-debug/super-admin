@@ -494,6 +494,8 @@ Route::patch('/school-admin/entrance-exam/applications/{application}/status', [S
         ->middleware('feature:academics');
     Route::patch('/school-admin/classes/{class}/subjects/{subject}/retirement', [AcademicsController::class, 'retireSubject'])
         ->middleware('feature:academics');
+    Route::patch('/school-admin/classes/{class}/subjects/{subject}/restoration', [AcademicsController::class, 'restoreSubject'])
+        ->middleware('feature:academics');
     Route::delete('/school-admin/classes/{class}/subjects/{subject}', [AcademicsController::class, 'deleteSubjectFromClassSession'])
         ->middleware('feature:academics');
 
