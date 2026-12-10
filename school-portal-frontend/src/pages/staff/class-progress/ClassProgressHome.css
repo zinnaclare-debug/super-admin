@@ -162,6 +162,7 @@
 .ctp-filter {
   display: grid;
   gap: 8px;
+  position: relative;
 }
 
 .ctp-filter label {
@@ -185,6 +186,110 @@
   outline: none;
   border-color: rgba(14, 116, 144, 0.5);
   box-shadow: 0 0 0 4px rgba(14, 116, 144, 0.12);
+}
+
+.ctp-class-picker {
+  position: relative;
+}
+
+.ctp-class-picker__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ctp-class-picker__trigger span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctp-class-picker__trigger span:last-child {
+  flex: 0 0 auto;
+  color: #0f766e;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.ctp-class-picker__options {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  display: grid;
+  gap: 8px;
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 20px 46px rgba(15, 23, 42, 0.18);
+}
+
+.ctp-class-picker__option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 10px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ctp-class-picker__option:hover,
+.ctp-class-picker__option.is-selected {
+  border-color: #38bdf8;
+  background: #f0f9ff;
+}
+
+.ctp-class-picker__class-name {
+  font-weight: 800;
+}
+
+.ctp-class-picker__level {
+  color: #0f766e;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ctp-class-picker__teacher,
+.ctp-class-picker__departments {
+  grid-column: 1 / -1;
+}
+
+.ctp-class-picker__teacher {
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ctp-class-picker__departments {
+  display: grid;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.ctp-class-picker__department {
+  display: grid;
+  grid-template-columns: minmax(74px, auto) 1fr;
+  gap: 8px;
+  align-items: baseline;
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.ctp-class-picker__department strong {
+  color: #1d4ed8;
 }
 
 .ctp-collapse {
