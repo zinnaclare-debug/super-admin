@@ -14,7 +14,11 @@ const statusClass = (value) =>
 const classOptionLabel = (item) => {
   if (!item) return "";
   const teacher = item.class_teacher_name ? ` - ${item.class_teacher_name}` : " - No class teacher";
-  return `${item.name} (${item.level})${teacher}`;
+  const departments = Array.isArray(item.departments) ? item.departments : [];
+  const departmentTeachers = departments
+    .map((department) => `${department.name}: ${department.class_teacher_name || "No class teacher"}`)
+    .join(" | ");
+  return `${item.name} (${item.level})${teacher}${departmentTeachers ? ` | Departments: ${departmentTeachers}` : ""}`;
 };
 
 export default function SchoolAdminClassProgress() {
@@ -30,6 +34,7 @@ export default function SchoolAdminClassProgress() {
   const [selectedClassName, setSelectedClassName] = useState("");
   const [selectedClassLevel, setSelectedClassLevel] = useState("");
   const [selectedClassTeacherName, setSelectedClassTeacherName] = useState("");
+  const [selectedClassDepartments, setSelectedClassDepartments] = useState([]);
   const [selectedTermName, setSelectedTermName] = useState("");
 
   const load = async (nextClassId = "", nextTermId = "") => {
@@ -53,6 +58,7 @@ export default function SchoolAdminClassProgress() {
         setSelectedClassName("");
         setSelectedClassLevel("");
         setSelectedClassTeacherName("");
+        setSelectedClassDepartments([]);
         setSelectedTermName("");
         setMessage(res.data?.message || "No class progress data found.");
         return;
@@ -68,6 +74,10 @@ export default function SchoolAdminClassProgress() {
       setSelectedClassName(data.selected_class_name || "");
       setSelectedClassLevel(data.selected_class_level || "");
       setSelectedClassTeacherName(data.selected_class_teacher_name || "");
+      const selectedClass = (Array.isArray(data.classes) ? data.classes : []).find(
+        (item) => String(item.id) === String(data.selected_class_id || "")
+      );
+      setSelectedClassDepartments(Array.isArray(selectedClass?.departments) ? selectedClass.departments : []);
       setSelectedTermName(data.selected_term_name || "");
     } catch (err) {
       setClasses([]);
@@ -78,6 +88,7 @@ export default function SchoolAdminClassProgress() {
       setSelectedClassName("");
       setSelectedClassLevel("");
       setSelectedClassTeacherName("");
+      setSelectedClassDepartments([]);
       setSelectedTermName("");
       setMessage(err?.response?.data?.message || "Failed to load class progress.");
     } finally {
@@ -194,6 +205,11 @@ export default function SchoolAdminClassProgress() {
                 <span className="ctp-summary-tag">
                   {selectedClassTeacherName ? `Class Teacher: ${selectedClassTeacherName}` : "No class teacher assigned"}
                 </span>
+                {selectedClassDepartments.map((department) => (
+                  <span className="ctp-summary-tag ctp-summary-tag--department" key={department.id}>
+                    {department.name}: {department.class_teacher_name || "No class teacher"}
+                  </span>
+                ))}
               </div>
             </div>
             <span className="ctp-summary-toggle">Open table</span>

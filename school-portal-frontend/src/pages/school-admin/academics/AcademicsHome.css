@@ -155,6 +155,71 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.academic-session-details__class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.academic-session-details__class-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #f8fbff, #eef8ff);
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.academic-session-details__class-card:hover {
+  transform: translateY(-2px);
+  border-color: #38bdf8;
+  box-shadow: 0 12px 24px rgba(14, 116, 144, 0.12);
+}
+
+.academic-session-details__class-name {
+  font-weight: 800;
+}
+
+.academic-session-details__class-action {
+  color: #0f766e;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.academic-session-details__department-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.academic-session-details__department,
+.academic-session-details__department-empty {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 5px 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.academic-session-details__department-empty {
+  width: fit-content;
+  color: #64748b;
+  font-weight: 600;
+}
+
 .academic-inner__chip-row,
 .academic-inner__actions {
   display: flex;

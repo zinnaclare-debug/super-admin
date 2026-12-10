@@ -250,19 +250,46 @@ class AcademicSessionController extends Controller
                 ->where('school_id', $schoolId)
                 ->where('academic_session_id', $session->id)
                 ->where('level', $level);
-            $departmentsQuery = LevelDepartment::query()
-                ->where('school_id', $schoolId)
-                ->where('academic_session_id', $session->id)
-                ->where('level', $level);
+
+            $classes = $this->onlyTemplateActive($classesQuery, 'classes')
+                ->orderBy('id')
+                ->get();
+            $classIds = $classes->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $departmentsByClass = collect();
+
+            if (!empty($classIds) && Schema::hasTable('class_departments')) {
+                $departmentsQuery = ClassDepartment::query()
+                    ->leftJoin('users as department_teachers', 'department_teachers.id', '=', 'class_departments.class_teacher_user_id')
+                    ->where('class_departments.school_id', $schoolId)
+                    ->whereIn('class_departments.class_id', $classIds)
+                    ->orderBy('class_departments.name');
+
+                $departmentsByClass = $this->onlyTemplateActive($departmentsQuery, 'class_departments')
+                    ->get([
+                        'class_departments.id',
+                        'class_departments.class_id',
+                        'class_departments.name',
+                        'class_departments.class_teacher_user_id',
+                        'department_teachers.name as class_teacher_name',
+                    ])
+                    ->groupBy('class_id');
+            }
 
             $data[] = [
                 'level' => $level,
-                'classes' => $this->onlyTemplateActive($classesQuery, 'classes')
-                    ->orderBy('id')
-                    ->get(),
-                'departments' => $this->onlyTemplateActive($departmentsQuery, 'level_departments')
-                    ->orderBy('name')
-                    ->get(),
+                'classes' => $classes->map(function (SchoolClass $class) use ($departmentsByClass) {
+                    $class->setAttribute('departments', collect($departmentsByClass->get($class->id, []))
+                        ->map(fn ($department) => [
+                            'id' => (int) $department->id,
+                            'name' => (string) $department->name,
+                            'class_teacher_user_id' => $department->class_teacher_user_id ? (int) $department->class_teacher_user_id : null,
+                            'class_teacher_name' => $department->class_teacher_name ? (string) $department->class_teacher_name : '',
+                        ])
+                        ->values()
+                        ->all());
+
+                    return $class;
+                })->values(),
             ];
         }
 

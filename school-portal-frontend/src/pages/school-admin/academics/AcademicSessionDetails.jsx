@@ -127,42 +127,36 @@ export default function AcademicSessionDetails() {
               <div key={level.level} className="payx-card academic-inner__card">
                 <div>
                   <h3 className="academic-inner__card-title">{prettyLevel(level.level)}</h3>
-                  <p className="academic-inner__muted">
-                    Classes: {level.classes?.length || 0} | Departments: {level.departments?.length || 0}
-                  </p>
+                  <p className="academic-inner__muted">Open a class to manage its subjects, teachers, and students.</p>
                 </div>
 
-                <div className="academic-inner__chip-row" style={{ marginTop: 12 }}>
+                <div className="academic-session-details__class-grid">
                   {(level.classes || []).map((cls) => (
                     <button
                       key={cls.id}
                       onClick={() => navigate(`/school/admin/classes/${cls.id}`)}
-                      className="academic-inner__chip"
+                      className="academic-session-details__class-card"
                     >
-                      {cls.name}
+                      <span className="academic-session-details__class-name">{cls.name}</span>
+                      <span className="academic-session-details__class-action">Open class</span>
+                      {(cls.departments || []).length ? (
+                        <span className="academic-session-details__department-list">
+                          {cls.departments.map((department) => (
+                            <span className="academic-session-details__department" key={department.id}>
+                              {department.name}
+                              {department.class_teacher_name ? ` · ${department.class_teacher_name}` : ""}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="academic-session-details__department-empty">No departments</span>
+                      )}
                     </button>
                   ))}
 
                   {(level.classes || []).length === 0 && (
                     <div style={{ fontSize: 13, opacity: 0.7 }}>No classes yet for this level.</div>
                   )}
-                </div>
-
-                <div style={{ marginTop: 12 }}>
-                  <strong>Departments</strong>
-                  <div className="academic-inner__chip-row" style={{ marginTop: 8 }}>
-                    {(level.departments || []).map((department) => (
-                      <span
-                        key={department.id}
-                        className="academic-inner__chip"
-                      >
-                        <span>{department.name}</span>
-                      </span>
-                    ))}
-                    {(level.departments || []).length === 0 && (
-                      <span style={{ fontSize: 13, opacity: 0.7 }}>No department added yet.</span>
-                    )}
-                  </div>
                 </div>
               </div>
             ))}

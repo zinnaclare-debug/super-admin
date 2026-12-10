@@ -163,7 +163,42 @@ class ClassProgressController extends Controller
             'academic_session_id' => (int) $class->academic_session_id,
             'class_teacher_user_id' => $class->class_teacher_user_id ? (int) $class->class_teacher_user_id : null,
             'class_teacher_name' => $class->class_teacher_name ? (string) $class->class_teacher_name : '',
+            'departments' => [],
         ])->all();
+
+        if ($canUseDepartments && !empty($classOptions)) {
+            $classIds = collect($classOptions)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $departmentQuery = DB::table('class_departments')
+                ->leftJoin('users as department_teachers', 'department_teachers.id', '=', 'class_departments.class_teacher_user_id')
+                ->where('class_departments.school_id', $schoolId)
+                ->whereIn('class_departments.class_id', $classIds)
+                ->orderBy('class_departments.name');
+
+            if (Schema::hasColumn('class_departments', 'is_template_active')) {
+                $departmentQuery->where('class_departments.is_template_active', true);
+            }
+
+            $departmentsByClass = $departmentQuery->get([
+                'class_departments.id',
+                'class_departments.class_id',
+                'class_departments.name',
+                'class_departments.class_teacher_user_id',
+                'department_teachers.name as class_teacher_name',
+            ])->groupBy('class_id');
+
+            foreach ($classOptions as &$classOption) {
+                $classOption['departments'] = collect($departmentsByClass->get($classOption['id'], []))
+                    ->map(fn ($department) => [
+                        'id' => (int) $department->id,
+                        'name' => (string) $department->name,
+                        'class_teacher_user_id' => $department->class_teacher_user_id ? (int) $department->class_teacher_user_id : null,
+                        'class_teacher_name' => $department->class_teacher_name ? (string) $department->class_teacher_name : '',
+                    ])
+                    ->values()
+                    ->all();
+            }
+            unset($classOption);
+        }
 
         return response()->json([
             'data' => [
