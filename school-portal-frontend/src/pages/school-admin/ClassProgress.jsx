@@ -148,61 +148,18 @@ export default function SchoolAdminClassProgress() {
         <div className="ctp-filter-row">
           <div className="ctp-filter">
             <label htmlFor="ctp-admin-class">Class</label>
-            <div className="ctp-class-picker">
-              <button
-                id="ctp-admin-class"
-                type="button"
-                className="ctp-field ctp-class-picker__trigger"
-                onClick={() => setClassPickerOpen((open) => !open)}
-                disabled={loading || !classes.length}
-                aria-expanded={classPickerOpen}
-              >
-                <span>{classOptionLabel(classes.find((item) => String(item.id) === String(classId))) || "Select class"}</span>
-                <span aria-hidden="true">{classPickerOpen ? "Hide" : "Choose"}</span>
-              </button>
-
-              {classPickerOpen ? (
-                <div className="ctp-class-picker__options" role="listbox" aria-label="Class options">
-                  {classes.map((item) => {
-                    const departments = Array.isArray(item.departments) ? item.departments : [];
-                    const active = String(item.id) === String(classId);
-
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`ctp-class-picker__option${active ? " is-selected" : ""}`}
-                        onClick={async () => {
-                          setClassPickerOpen(false);
-                          setClassId(String(item.id));
-                          await load(item.id, termId);
-                        }}
-                        role="option"
-                        aria-selected={active}
-                      >
-                        <span className="ctp-class-picker__class-name">{item.name}</span>
-                        <span className="ctp-class-picker__level">{item.level}</span>
-                        {item.class_teacher_name ? (
-                          <span className="ctp-class-picker__teacher">Class teacher: {item.class_teacher_name}</span>
-                        ) : null}
-                        {departments.length ? (
-                          <span className="ctp-class-picker__departments">
-                            {departments.map((department) => (
-                              <span className="ctp-class-picker__department" key={department.id}>
-                                <strong>{department.name}</strong>
-                                <span>{department.class_teacher_name || "No department teacher assigned"}</span>
-                              </span>
-                            ))}
-                          </span>
-                        ) : !item.class_teacher_name ? (
-                          <span className="ctp-class-picker__teacher">No class teacher assigned</span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
+            <button
+              id="ctp-admin-class"
+              type="button"
+              className="ctp-field ctp-class-picker__trigger"
+              onClick={() => setClassPickerOpen(true)}
+              disabled={loading || !classes.length}
+              aria-haspopup="dialog"
+              aria-expanded={classPickerOpen}
+            >
+              <span>{classOptionLabel(classes.find((item) => String(item.id) === String(classId))) || "Select class"}</span>
+              <span aria-hidden="true">Choose</span>
+            </button>
           </div>
 
           <div className="ctp-filter">
@@ -245,12 +202,17 @@ export default function SchoolAdminClassProgress() {
                       ? "Department-led class"
                       : "No class teacher assigned"}
                 </span>
-                {selectedClassDepartments.map((department) => (
-                  <span className="ctp-summary-tag ctp-summary-tag--department" key={department.id}>
-                    {department.name}: {department.class_teacher_name || "No class teacher"}
-                  </span>
-                ))}
               </div>
+              {selectedClassDepartments.length ? (
+                <div className="ctp-department-teacher-list">
+                  {selectedClassDepartments.map((department) => (
+                    <div className="ctp-department-teacher" key={department.id}>
+                      <strong>{department.name}</strong>
+                      <span>{department.class_teacher_name || "Teacher not assigned"}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <span className="ctp-summary-toggle">Open table</span>
           </summary>
@@ -309,6 +271,67 @@ export default function SchoolAdminClassProgress() {
           )}
         </details>
       </section>
+
+      {classPickerOpen ? (
+        <div className="ctp-picker-modal" role="presentation" onMouseDown={() => setClassPickerOpen(false)}>
+          <section
+            className="ctp-picker-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose a class"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="ctp-picker-dialog__header">
+              <div>
+                <span className="ctp-pill">Class selection</span>
+                <h3>Choose a class</h3>
+              </div>
+              <button type="button" className="ctp-picker-close" onClick={() => setClassPickerOpen(false)}>
+                Close
+              </button>
+            </div>
+            <div className="ctp-class-picker__options" role="listbox" aria-label="Class options">
+              {classes.map((item) => {
+                const departments = Array.isArray(item.departments) ? item.departments : [];
+                const active = String(item.id) === String(classId);
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`ctp-class-picker__option${active ? " is-selected" : ""}`}
+                    onClick={async () => {
+                      setClassPickerOpen(false);
+                      setClassId(String(item.id));
+                      await load(item.id, termId);
+                    }}
+                    role="option"
+                    aria-selected={active}
+                  >
+                    <span className="ctp-class-picker__class-name">{item.name}</span>
+                    <span className="ctp-class-picker__level">{item.level}</span>
+                    {item.class_teacher_name ? (
+                      <span className="ctp-class-picker__teacher">Class teacher: {item.class_teacher_name}</span>
+                    ) : null}
+                    {departments.length ? (
+                      <span className="ctp-class-picker__departments">
+                        {departments.map((department) => (
+                          <span className="ctp-class-picker__department" key={department.id}>
+                            <strong>{department.name}</strong>
+                            <span>{department.class_teacher_name || "Teacher not assigned"}</span>
+                          </span>
+                        ))}
+                      </span>
+                    ) : !item.class_teacher_name ? (
+                      <span className="ctp-class-picker__teacher">Teacher not assigned</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }
