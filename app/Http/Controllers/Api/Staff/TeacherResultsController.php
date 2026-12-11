@@ -198,6 +198,8 @@ class TeacherResultsController extends Controller
       ->where('enrollments.class_id', (int) $termSubject->class_id)
       ->where('enrollments.term_id', (int) $termSubject->term_id)
       ->where('students.school_id', $schoolId)
+      // Disabled accounts keep their history, but must not be available for new score entry.
+      ->where('users.is_active', true)
       ->select([
         'students.id as student_id',
         'users.name as student_name',
@@ -376,8 +378,12 @@ class TeacherResultsController extends Controller
       ->keyBy('student_id');
 
     $eligibleStudentIdsQuery = Enrollment::query()
+      ->join('students', 'students.id', '=', 'enrollments.student_id')
+      ->join('users', 'users.id', '=', 'students.user_id')
       ->where('enrollments.class_id', $termSubject->class_id)
       ->where('enrollments.term_id', $termSubject->term_id)
+      ->where('students.school_id', $schoolId)
+      ->where('users.is_active', true)
       ->select('enrollments.student_id');
     if (Schema::hasColumn('enrollments', 'school_id')) {
       $eligibleStudentIdsQuery->where('enrollments.school_id', $schoolId);
@@ -541,6 +547,7 @@ class TeacherResultsController extends Controller
       ->where('enrollments.class_id', $schoolClass->id)
       ->where('enrollments.term_id', $currentTerm->id)
       ->where('students.school_id', $schoolId)
+      ->where('users.is_active', true)
       ->select([
         'students.id as student_id',
         'users.name as student_name',
@@ -556,8 +563,8 @@ class TeacherResultsController extends Controller
 
     $observations = StudentBehaviourRating::query()
       ->where('school_id', $schoolId)
-      ->where('class_id', $schoolClass->id)
-      ->where('term_id', $currentTerm->id)
+      ->where('enrollments.class_id', $schoolClass->id)
+      ->where('enrollments.term_id', $currentTerm->id)
       ->get()
       ->keyBy('student_id');
     $commentOnlySchema = CommentOnlySchema::normalize($school?->comment_only_schema);
@@ -623,10 +630,14 @@ class TeacherResultsController extends Controller
       'rows.*.ratings.*' => 'required|integer|min:0|max:5',
     ]);
     $validStudentIds = Enrollment::query()
+      ->join('students', 'students.id', '=', 'enrollments.student_id')
+      ->join('users', 'users.id', '=', 'students.user_id')
       ->where('class_id', $schoolClass->id)
       ->where('term_id', $currentTerm->id)
-      ->when(Schema::hasColumn('enrollments', 'school_id'), fn ($query) => $query->where('school_id', $schoolId))
-      ->pluck('student_id')
+      ->where('students.school_id', $schoolId)
+      ->where('users.is_active', true)
+      ->when(Schema::hasColumn('enrollments', 'school_id'), fn ($query) => $query->where('enrollments.school_id', $schoolId))
+      ->pluck('enrollments.student_id')
       ->map(fn ($id) => (int) $id)
       ->all();
     $validSet = array_flip($validStudentIds);
