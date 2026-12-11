@@ -78,6 +78,7 @@ class ClassProgressController extends Controller
             })
             ->join('students', 'students.id', '=', 'enrollments.student_id')
             ->join('users', 'users.id', '=', 'students.user_id')
+            ->where('users.is_active', true)
             ->orderBy('users.name');
 
         if ($canUseDepartments) {
