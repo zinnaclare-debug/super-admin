@@ -371,7 +371,8 @@ class ClassProgressController extends Controller
             // subject is no longer awaiting score entry.
             ->when(Schema::hasColumn('term_subjects', 'is_active'), function ($query) {
                 $query->where('term_subjects.is_active', true);
-            });
+            })
+            ->whereNotNull('term_subjects.teacher_user_id');
 
         if (Schema::hasColumn('enrollments', 'school_id')) {
             $query->where('enrollments.school_id', $schoolId);
