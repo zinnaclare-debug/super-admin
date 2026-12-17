@@ -607,8 +607,13 @@ public function assignTeacherToSubject(Request $request, SchoolClass $class, Ter
         ->where('school_id', $schoolId)
         ->firstOrFail();
 
-    $sessionTermIds = Term::where('school_id', $schoolId)
+    $sessionTerms = Term::where('school_id', $schoolId)
         ->where('academic_session_id', $class->academic_session_id)
+        ->orderBy('id')
+        ->get(['id', 'is_current']);
+    $currentIndex = $sessionTerms->search(fn (Term $item) => (bool) $item->is_current);
+    $sessionTermIds = $sessionTerms
+        ->slice($currentIndex === false ? 0 : $currentIndex)
         ->pluck('id')
         ->all();
 
@@ -630,8 +635,13 @@ public function unassignTeacherFromSubject(Request $request, SchoolClass $class,
     abort_unless($subject->school_id === $schoolId, 403);
     abort_unless($term->academic_session_id === $class->academic_session_id, 400);
 
-    $sessionTermIds = Term::where('school_id', $schoolId)
+    $sessionTerms = Term::where('school_id', $schoolId)
         ->where('academic_session_id', $class->academic_session_id)
+        ->orderBy('id')
+        ->get(['id', 'is_current']);
+    $currentIndex = $sessionTerms->search(fn (Term $item) => (bool) $item->is_current);
+    $sessionTermIds = $sessionTerms
+        ->slice($currentIndex === false ? 0 : $currentIndex)
         ->pluck('id')
         ->all();
 
@@ -811,15 +821,12 @@ public function unassignTeacherFromSubject(Request $request, SchoolClass $class,
             ], 404);
         }
 
-        $deletedResults = 0;
         DB::transaction(function () use (
             $offering,
             $schoolId,
             $class,
             $subject,
-            $student,
-            $termSubjectIds,
-            &$deletedResults
+            $student
         ) {
             if ($offering) {
                 StudentSubjectExclusion::query()
@@ -839,12 +846,6 @@ public function unassignTeacherFromSubject(Request $request, SchoolClass $class,
                 'subject_id' => (int) $subject->id,
                 'student_id' => (int) $student->id,
             ], []);
-
-            $deletedResults = DB::table('results')
-                ->where('school_id', $schoolId)
-                ->where('student_id', (int) $student->id)
-                ->whereIn('term_subject_id', $termSubjectIds)
-                ->delete();
         });
 
         return response()->json([
@@ -853,7 +854,111 @@ public function unassignTeacherFromSubject(Request $request, SchoolClass $class,
                 : 'Student removed from this subject for the class session.',
             'meta' => [
                 'offering' => $offering,
-                'deleted_results' => (int) $deletedResults,
+                'deleted_results' => 0,
+            ],
+        ]);
+    }
+
+    /**
+     * Bulk toggle subject offering without deleting saved academic records.
+     */
+    public function setStudentsSubjectOfferingBulk(
+        Request $request,
+        SchoolClass $class,
+        Term $term,
+        Subject $subject
+    ) {
+        $schoolId = (int) $request->user()->school_id;
+
+        abort_unless((int) $class->school_id === $schoolId, 403);
+        abort_unless((int) $term->school_id === $schoolId, 403);
+        abort_unless((int) $subject->school_id === $schoolId, 403);
+        abort_unless((int) $term->academic_session_id === (int) $class->academic_session_id, 400);
+
+        if (!Schema::hasTable('student_subject_exclusions')) {
+            return response()->json([
+                'message' => 'Student subject exclusions table is missing. Run migrations first.',
+            ], 422);
+        }
+
+        $payload = $request->validate([
+            'student_ids' => 'required|array|min:1',
+            'student_ids.*' => 'integer|distinct',
+            'offering' => 'required|boolean',
+        ]);
+        $studentIds = collect($payload['student_ids'])->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $offering = (bool) $payload['offering'];
+
+        $termSubjectExists = TermSubject::query()
+            ->where('class_id', (int) $class->id)
+            ->where('term_id', (int) $term->id)
+            ->where('subject_id', (int) $subject->id)
+            ->when(Schema::hasColumn('term_subjects', 'school_id'), fn ($query) => $query->where('school_id', $schoolId))
+            ->exists();
+        if (!$termSubjectExists) {
+            return response()->json(['message' => 'Subject is not mapped to the selected class and term.'], 404);
+        }
+
+        $enrolledQuery = Enrollment::query()
+            ->where('class_id', (int) $class->id)
+            ->where('term_id', (int) $term->id)
+            ->whereIn('student_id', $studentIds);
+        if (Schema::hasColumn('enrollments', 'school_id')) {
+            $enrolledQuery->where('school_id', $schoolId);
+        }
+
+        $validIds = $enrolledQuery->pluck('student_id')->map(fn ($id) => (int) $id)->all();
+        $validIds = array_values(array_unique(array_merge(
+            $validIds,
+            DB::table('class_students')
+                ->where('school_id', $schoolId)
+                ->where('academic_session_id', (int) $class->academic_session_id)
+                ->where('class_id', (int) $class->id)
+                ->whereIn('student_id', $studentIds)
+                ->pluck('student_id')
+                ->map(fn ($id) => (int) $id)
+                ->all()
+        )));
+
+        $invalidIds = array_values(array_diff($studentIds, $validIds));
+        if (!empty($invalidIds)) {
+            return response()->json([
+                'message' => 'One or more selected students are not assigned to this class and session.',
+                'student_ids' => $invalidIds,
+            ], 422);
+        }
+
+        DB::transaction(function () use ($offering, $schoolId, $class, $subject, $studentIds) {
+            $query = StudentSubjectExclusion::query()
+                ->where('school_id', $schoolId)
+                ->where('academic_session_id', (int) $class->academic_session_id)
+                ->where('class_id', (int) $class->id)
+                ->where('subject_id', (int) $subject->id)
+                ->whereIn('student_id', $studentIds);
+
+            if ($offering) {
+                $query->delete();
+                return;
+            }
+
+            foreach ($studentIds as $studentId) {
+                StudentSubjectExclusion::query()->updateOrCreate([
+                    'school_id' => $schoolId,
+                    'academic_session_id' => (int) $class->academic_session_id,
+                    'class_id' => (int) $class->id,
+                    'subject_id' => (int) $subject->id,
+                    'student_id' => $studentId,
+                ], []);
+            }
+        });
+
+        return response()->json([
+            'message' => $offering
+                ? 'Selected students restored to this subject.'
+                : 'Selected students removed from this subject. Existing results were preserved.',
+            'meta' => [
+                'offering' => $offering,
+                'updated_students' => count($studentIds),
             ],
         ]);
     }

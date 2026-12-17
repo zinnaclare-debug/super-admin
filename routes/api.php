@@ -486,6 +486,8 @@ Route::patch('/school-admin/entrance-exam/applications/{application}/status', [S
         ->middleware('feature:academics');
     Route::patch('/school-admin/classes/{class}/terms/{term}/subjects/{subject}/students/{student}/offering', [AcademicsController::class, 'setStudentSubjectOffering'])
         ->middleware('feature:academics');
+    Route::patch('/school-admin/classes/{class}/terms/{term}/subjects/{subject}/students/offering/bulk', [AcademicsController::class, 'setStudentsSubjectOfferingBulk'])
+        ->middleware('feature:academics');
 
     Route::post('/school-admin/classes/{class}/subjects', [AcademicsController::class, 'createSubjects'])
         ->middleware('feature:academics');

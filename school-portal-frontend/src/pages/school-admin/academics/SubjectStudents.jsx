@@ -11,6 +11,8 @@ export default function SubjectStudents() {
   const [students, setStudents] = useState([]);
   const [meta, setMeta] = useState(null);
   const [savingSubjectStudentId, setSavingSubjectStudentId] = useState(0);
+  const [selectedStudentIds, setSelectedStudentIds] = useState(() => new Set());
+  const [bulkSaving, setBulkSaving] = useState(false);
   const [q, setQ] = useState("");
 
   const load = async () => {
@@ -21,6 +23,7 @@ export default function SubjectStudents() {
       );
       setStudents(res.data?.data || []);
       setMeta(res.data?.meta || null);
+      setSelectedStudentIds(new Set());
     } catch (e) {
       alert(e?.response?.data?.message || "Failed to load subject students");
       setStudents([]);
@@ -72,6 +75,59 @@ export default function SubjectStudents() {
     });
   }, [students, q]);
 
+  const offeringStudents = useMemo(
+    () => filteredStudents.filter((student) => student.offering),
+    [filteredStudents]
+  );
+
+  const toggleStudentSelection = (studentId) => {
+    setSelectedStudentIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(Number(studentId))) next.delete(Number(studentId));
+      else next.add(Number(studentId));
+      return next;
+    });
+  };
+
+  const toggleAllOfferingStudents = () => {
+    setSelectedStudentIds((previous) => {
+      const next = new Set(previous);
+      const allSelected = offeringStudents.length > 0
+        && offeringStudents.every((student) => next.has(Number(student.student_id)));
+
+      offeringStudents.forEach((student) => {
+        const studentId = Number(student.student_id);
+        if (allSelected) next.delete(studentId);
+        else next.add(studentId);
+      });
+      return next;
+    });
+  };
+
+  const removeSelectedStudents = async () => {
+    const studentIds = Array.from(selectedStudentIds);
+    if (!studentIds.length) return alert("Select at least one student");
+
+    const ok = window.confirm(
+      `Remove ${studentIds.length} student(s) from ${meta?.subject_name || "this subject"}? Existing saved results will be preserved.`
+    );
+    if (!ok) return;
+
+    setBulkSaving(true);
+    try {
+      const res = await api.patch(
+        `/api/school-admin/classes/${classId}/terms/${termId}/subjects/${subjectId}/students/offering/bulk`,
+        { student_ids: studentIds, offering: false }
+      );
+      await load();
+      alert(res.data?.message || "Selected students removed from this subject");
+    } catch (e) {
+      alert(e?.response?.data?.message || "Failed to remove selected students");
+    } finally {
+      setBulkSaving(false);
+    }
+  };
+
   return (
     <AcademicPageShell
       pill="Subject Students"
@@ -97,6 +153,13 @@ export default function SubjectStudents() {
           <button className="payx-btn" onClick={load} disabled={loading}>
             {loading ? "Refreshing..." : "Refresh"}
           </button>
+          <button
+            className="payx-btn academic-inner__danger"
+            onClick={removeSelectedStudents}
+            disabled={bulkSaving || selectedStudentIds.size === 0}
+          >
+            {bulkSaving ? "Removing..." : `Remove Selected (${selectedStudentIds.size})`}
+          </button>
         </div>
       </div>
 
@@ -117,6 +180,15 @@ export default function SubjectStudents() {
           <table className="payx-table academic-inner__table">
             <thead>
               <tr>
+                <th style={{ width: 54 }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all offering students"
+                    checked={offeringStudents.length > 0 && offeringStudents.every((student) => selectedStudentIds.has(Number(student.student_id)))}
+                    onChange={toggleAllOfferingStudents}
+                    disabled={bulkSaving || offeringStudents.length === 0}
+                  />
+                </th>
                 <th style={{ width: 70 }}>S/N</th>
                 <th>Student Name</th>
                 <th style={{ width: 150 }}>Username</th>
@@ -128,6 +200,15 @@ export default function SubjectStudents() {
             <tbody>
               {filteredStudents.map((student, idx) => (
                 <tr key={student.student_id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${student.student_name}`}
+                      checked={selectedStudentIds.has(Number(student.student_id))}
+                      onChange={() => toggleStudentSelection(student.student_id)}
+                      disabled={bulkSaving || !student.offering}
+                    />
+                  </td>
                   <td>{idx + 1}</td>
                   <td>{student.student_name}</td>
                   <td>{student.student_username || "-"}</td>
@@ -150,7 +231,7 @@ export default function SubjectStudents() {
               ))}
               {filteredStudents.length === 0 && (
                 <tr>
-                  <td colSpan="6">No students found for this class and term.</td>
+                  <td colSpan="7">No students found for this class and term.</td>
                 </tr>
               )}
             </tbody>

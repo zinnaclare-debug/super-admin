@@ -1048,11 +1048,27 @@ class TranscriptController extends Controller
         );
         $hasClassicComponents = Schema::hasColumn('results', 'classic_components');
         $hasAssessmentProfile = Schema::hasColumn('results', 'assessment_profile');
+        $termIsCurrent = (bool) Term::query()->where('id', $termId)->value('is_current');
         $subjects = TermSubject::query()
             ->where('term_subjects.school_id', $schoolId)
             ->where('term_subjects.class_id', $classId)
             ->where('term_subjects.term_id', $termId)
+            ->when(Schema::hasColumn('term_subjects', 'is_active'), fn ($query) => $query->where('term_subjects.is_active', true))
+            ->when($termIsCurrent, fn ($query) => $query->whereNotNull('term_subjects.teacher_user_id'))
             ->join('subjects', 'subjects.id', '=', 'term_subjects.subject_id')
+            ->when(
+                $termIsCurrent && Schema::hasTable('student_subject_exclusions'),
+                function ($query) use ($schoolId, $class, $studentId) {
+                    $query->leftJoin('student_subject_exclusions', function ($join) use ($schoolId, $class, $studentId) {
+                        $join->on('student_subject_exclusions.class_id', '=', 'term_subjects.class_id')
+                            ->on('student_subject_exclusions.subject_id', '=', 'term_subjects.subject_id')
+                            ->where('student_subject_exclusions.school_id', '=', $schoolId)
+                            ->where('student_subject_exclusions.academic_session_id', '=', (int) $class->academic_session_id)
+                            ->where('student_subject_exclusions.class_id', '=', $class->id)
+                            ->where('student_subject_exclusions.student_id', '=', $studentId);
+                    })->whereNull('student_subject_exclusions.id');
+                }
+            )
             ->leftJoin('results', function ($join) use ($studentId) {
                 $join->on('results.term_subject_id', '=', 'term_subjects.id')
                     ->where('results.student_id', '=', $studentId);
@@ -1262,20 +1278,38 @@ class TranscriptController extends Controller
             return [];
         }
 
-        $rows = DB::table('results')
-            ->where('school_id', $schoolId)
-            ->whereIn('term_subject_id', $termSubjectIds)
-            ->select([
-                'id',
-                'term_subject_id',
-                'student_id',
-                'ca',
-                ...(Schema::hasColumn('results', 'ca_breakdown') ? ['ca_breakdown'] : [DB::raw('NULL as ca_breakdown')]),
-                'exam',
-                ...(Schema::hasColumn('results', 'classic_components') ? ['classic_components'] : [DB::raw('NULL as classic_components')]),
-                ...(Schema::hasColumn('results', 'assessment_profile') ? ['assessment_profile'] : [DB::raw('NULL as assessment_profile')]),
-                'created_at',
-                'updated_at',
+        $rowsQuery = DB::table('results')
+            ->where('results.school_id', $schoolId)
+            ->whereIn('results.term_subject_id', $termSubjectIds)
+            ->join('term_subjects', 'term_subjects.id', '=', 'results.term_subject_id')
+            ->join('terms', 'terms.id', '=', 'term_subjects.term_id');
+
+        if (Schema::hasTable('student_subject_exclusions')) {
+            $rowsQuery
+                ->leftJoin('student_subject_exclusions', function ($join) use ($schoolId) {
+                    $join->on('student_subject_exclusions.student_id', '=', 'results.student_id')
+                        ->on('student_subject_exclusions.class_id', '=', 'term_subjects.class_id')
+                        ->on('student_subject_exclusions.subject_id', '=', 'term_subjects.subject_id')
+                        ->on('student_subject_exclusions.academic_session_id', '=', 'terms.academic_session_id')
+                        ->where('student_subject_exclusions.school_id', '=', $schoolId);
+                })
+                ->where(function ($query) {
+                    $query->where('terms.is_current', false)
+                        ->orWhereNull('student_subject_exclusions.id');
+                });
+        }
+
+        $rows = $rowsQuery->select([
+                'results.id',
+                'results.term_subject_id',
+                'results.student_id',
+                'results.ca',
+                ...(Schema::hasColumn('results', 'ca_breakdown') ? ['results.ca_breakdown'] : [DB::raw('NULL as ca_breakdown')]),
+                'results.exam',
+                ...(Schema::hasColumn('results', 'classic_components') ? ['results.classic_components'] : [DB::raw('NULL as classic_components')]),
+                ...(Schema::hasColumn('results', 'assessment_profile') ? ['results.assessment_profile'] : [DB::raw('NULL as assessment_profile')]),
+                'results.created_at',
+                'results.updated_at',
             ])
             ->get();
 

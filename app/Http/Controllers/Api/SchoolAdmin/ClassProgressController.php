@@ -78,6 +78,8 @@ class ClassProgressController extends Controller
             })
             ->join('students', 'students.id', '=', 'enrollments.student_id')
             ->join('users', 'users.id', '=', 'students.user_id')
+            // Disabled student accounts retain history but do not belong in current progress checks.
+            ->where('users.is_active', true)
             ->orderBy('users.name');
 
         if ($canUseDepartments) {

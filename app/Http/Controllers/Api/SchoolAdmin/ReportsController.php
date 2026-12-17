@@ -1346,6 +1346,8 @@ class ReportsController extends Controller
     private function studentRows(int $schoolId, int $termId, ?int $classId = null)
     {
         $school = School::find($schoolId);
+        $termSessionId = (int) (Term::query()->where('id', $termId)->value('academic_session_id') ?? 0);
+        $termIsCurrent = (bool) Term::query()->where('id', $termId)->value('is_current');
         $query = DB::table('results')
             ->join('term_subjects', 'term_subjects.id', '=', 'results.term_subject_id')
             ->join('classes', 'classes.id', '=', 'term_subjects.class_id')
@@ -1371,6 +1373,26 @@ class ReportsController extends Controller
                 'results.created_at as result_created_at',
                 'results.updated_at as result_updated_at',
             ]);
+
+        if (Schema::hasColumn('term_subjects', 'is_active')) {
+            $query->where('term_subjects.is_active', true);
+        }
+
+        if ($termIsCurrent) {
+            $query->whereNotNull('term_subjects.teacher_user_id');
+        }
+
+        if ($termIsCurrent && $termSessionId > 0 && Schema::hasTable('student_subject_exclusions')) {
+            $query
+                ->leftJoin('student_subject_exclusions', function ($join) use ($schoolId, $termSessionId) {
+                    $join->on('student_subject_exclusions.student_id', '=', 'results.student_id')
+                        ->on('student_subject_exclusions.class_id', '=', 'term_subjects.class_id')
+                        ->on('student_subject_exclusions.subject_id', '=', 'term_subjects.subject_id')
+                        ->where('student_subject_exclusions.school_id', '=', $schoolId)
+                        ->where('student_subject_exclusions.academic_session_id', '=', $termSessionId);
+                })
+                ->whereNull('student_subject_exclusions.id');
+        }
 
         if ($classId !== null && $classId > 0) {
             $query->where('term_subjects.class_id', $classId);
@@ -1735,12 +1757,29 @@ class ReportsController extends Controller
             $departmentStudentIdSet = array_fill_keys($departmentStudentIds, true);
         }
 
-        $termSubjects = DB::table('term_subjects')
+        $termSubjectsQuery = DB::table('term_subjects')
             ->join('subjects', 'subjects.id', '=', 'term_subjects.subject_id')
             ->where('term_subjects.school_id', $schoolId)
             ->whereIn('term_subjects.class_id', $classIds)
-            ->whereIn('term_subjects.term_id', $termIds)
-            ->select([
+            ->whereIn('term_subjects.term_id', $termIds);
+
+        $currentTermId = (int) (Term::query()
+            ->where('school_id', $schoolId)
+            ->where('academic_session_id', $sessionId)
+            ->where('is_current', true)
+            ->value('id') ?? 0);
+
+        if (Schema::hasColumn('term_subjects', 'is_active')) {
+            $termSubjectsQuery->where('term_subjects.is_active', true);
+        }
+        if ($currentTermId > 0) {
+            $termSubjectsQuery->where(function ($query) use ($currentTermId) {
+                $query->where('term_subjects.term_id', '!=', $currentTermId)
+                    ->orWhereNotNull('term_subjects.teacher_user_id');
+            });
+        }
+
+        $termSubjects = $termSubjectsQuery->select([
                 'term_subjects.id as term_subject_id',
                 'term_subjects.class_id',
                 'term_subjects.term_id',
@@ -1768,6 +1807,7 @@ class ReportsController extends Controller
 
             $termSubjectMetaById[$termSubjectId] = [
                 'class_id' => $classId,
+                'term_id' => (int) $item->term_id,
                 'subject_id' => $subjectId,
             ];
 
@@ -1923,6 +1963,22 @@ class ReportsController extends Controller
             }
         }
 
+        $excludedSubjectsByStudent = [];
+        if (Schema::hasTable('student_subject_exclusions')) {
+            $excludedRows = DB::table('student_subject_exclusions')
+                ->where('school_id', $schoolId)
+                ->where('academic_session_id', $sessionId)
+                ->whereIn('class_id', $classIds)
+                ->whereIn('subject_id', $subjectIds)
+                ->get(['student_id', 'class_id', 'subject_id']);
+
+            foreach ($excludedRows as $excludedRow) {
+                $excludedSubjectsByStudent[(int) $excludedRow->student_id]
+                    [(int) $excludedRow->class_id]
+                    [(int) $excludedRow->subject_id] = true;
+            }
+        }
+
         $scoreBuckets = [];
         foreach ($resultRows as $resultRow) {
             if (! $this->isResultRecordGraded(
@@ -1944,6 +2000,10 @@ class ReportsController extends Controller
             }
 
             $subjectId = (int) $meta['subject_id'];
+            if ((int) ($meta['term_id'] ?? 0) === $currentTermId
+                && !empty($excludedSubjectsByStudent[$studentId][$meta['class_id']][$subjectId])) {
+                continue;
+            }
             $fallbackSchema = $assessmentSchemaByClassId[(int) $meta['class_id']] ?? AssessmentSchema::default();
             $score = $this->resultTotalForReport($resultRow, $fallbackSchema);
 
@@ -1968,6 +2028,12 @@ class ReportsController extends Controller
             foreach ($subjectIds as $subjectId) {
                 $key = $subjectKeyById[$subjectId];
                 if (! isset($offeredSubjects[$subjectId])) {
+                    $subjectScores[$key] = null;
+
+                    continue;
+                }
+
+                if (!empty($excludedSubjectsByStudent[$studentId][$classId][$subjectId])) {
                     $subjectScores[$key] = null;
 
                     continue;
