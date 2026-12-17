@@ -22,6 +22,7 @@ export default function LoginDetails() {
   const [downloading, setDownloading] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [role, setRole] = useState("");
+  const [status, setStatus] = useState("");
   const [level, setLevel] = useState("");
   const [classId, setClassId] = useState("");
   const [department, setDepartment] = useState("");
@@ -37,6 +38,7 @@ export default function LoginDetails() {
     try {
       const params = { page, per_page: PAGE_SIZE };
       if (role) params.role = role;
+      if (status) params.status = status;
       if (level) params.level = level;
       if (classId) params.class_id = classId;
       if (department) params.department = department;
@@ -73,7 +75,7 @@ export default function LoginDetails() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [role, level, classId, department, q, page]);
+  }, [role, status, level, classId, department, q, page]);
 
   useEffect(() => {
     if (role === "staff") {
@@ -93,6 +95,7 @@ export default function LoginDetails() {
     try {
       const params = {};
       if (role) params.role = role;
+      if (status) params.status = status;
       if (level) params.level = level;
       if (classId) params.class_id = classId;
       if (department) params.department = department;
@@ -117,6 +120,7 @@ export default function LoginDetails() {
     try {
       const params = {};
       if (role) params.role = role;
+      if (status) params.status = status;
       if (level) params.level = level;
       if (classId) params.class_id = classId;
       if (department) params.department = department;
@@ -150,6 +154,11 @@ export default function LoginDetails() {
           <option value="">All</option>
           <option value="staff">Staff only</option>
           <option value="student">Students only</option>
+        </select>
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} style={filterControlStyle}>
+          <option value="">All statuses</option>
+          <option value="active">Active only</option>
+          <option value="disabled">Disabled only</option>
         </select>
         <select value={level} onChange={(e) => { setLevel(e.target.value); setPage(1); }} style={filterControlStyle}>
           <option value="">All levels</option>

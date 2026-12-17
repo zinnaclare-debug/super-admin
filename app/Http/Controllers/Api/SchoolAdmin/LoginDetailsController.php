@@ -22,6 +22,7 @@ class LoginDetailsController extends Controller
         $schoolId = (int) $request->user()->school_id;
         $payload = $request->validate([
             'role' => ['nullable', Rule::in(['student', 'staff'])],
+            'status' => ['nullable', Rule::in(['active', 'disabled'])],
             'level' => ['nullable', 'string', 'max:60'],
             'department' => ['nullable', 'string', 'max:80'],
             'class_id' => ['nullable', 'integer'],
@@ -36,7 +37,8 @@ class LoginDetailsController extends Controller
             $payload['level'] ?? null,
             $payload['department'] ?? null,
             isset($payload['class_id']) ? (int) $payload['class_id'] : null,
-            $payload['q'] ?? null
+            $payload['q'] ?? null,
+            $payload['status'] ?? null
         );
 
         $page = max(1, (int) ($payload['page'] ?? 1));
@@ -59,6 +61,7 @@ class LoginDetailsController extends Controller
         $schoolId = (int) $request->user()->school_id;
         $payload = $request->validate([
             'role' => ['nullable', Rule::in(['student', 'staff'])],
+            'status' => ['nullable', Rule::in(['active', 'disabled'])],
             'level' => ['nullable', 'string', 'max:60'],
             'department' => ['nullable', 'string', 'max:80'],
             'class_id' => ['nullable', 'integer'],
@@ -71,7 +74,8 @@ class LoginDetailsController extends Controller
             $payload['level'] ?? null,
             $payload['department'] ?? null,
             isset($payload['class_id']) ? (int) $payload['class_id'] : null,
-            $payload['q'] ?? null
+            $payload['q'] ?? null,
+            $payload['status'] ?? null
         );
         $rows = $result['rows'];
         $lines = [];
@@ -116,6 +120,7 @@ class LoginDetailsController extends Controller
         $schoolId = (int) $request->user()->school_id;
         $payload = $request->validate([
             'role' => ['nullable', Rule::in(['student', 'staff'])],
+            'status' => ['nullable', Rule::in(['active', 'disabled'])],
             'level' => ['nullable', 'string', 'max:60'],
             'department' => ['nullable', 'string', 'max:80'],
             'class_id' => ['nullable', 'integer'],
@@ -128,7 +133,8 @@ class LoginDetailsController extends Controller
             $payload['level'] ?? null,
             $payload['department'] ?? null,
             isset($payload['class_id']) ? (int) $payload['class_id'] : null,
-            $payload['q'] ?? null
+            $payload['q'] ?? null,
+            $payload['status'] ?? null
         );
         $rows = $result['rows'] ?? [];
         $school = School::query()->find($schoolId);
@@ -181,7 +187,8 @@ class LoginDetailsController extends Controller
         ?string $level = null,
         ?string $department = null,
         ?int $classId = null,
-        ?string $q = null
+        ?string $q = null,
+        ?string $status = null
     ): array
     {
         $hasCredentialTable = Schema::hasTable('user_login_credentials');
@@ -190,6 +197,7 @@ class LoginDetailsController extends Controller
             ->where('school_id', $schoolId)
             ->whereIn('role', ['student', 'staff'])
             ->when($role, fn ($q) => $q->where('role', $role))
+            ->when($status, fn ($q) => $q->where('is_active', $status === 'active'))
             ->when($hasCredentialTable, fn ($q) => $q->with('loginCredential'))
             ->orderBy('role')
             ->orderBy('name')
@@ -580,6 +588,7 @@ class LoginDetailsController extends Controller
                 'departments' => $departments,
                 'selected' => [
                     'role' => $role,
+                    'status' => $status,
                     'level' => $levelFilter !== '' ? $levelFilter : null,
                     'class_id' => $validClassId,
                     'department' => $departmentFilter !== '' ? $departmentFilter : null,
