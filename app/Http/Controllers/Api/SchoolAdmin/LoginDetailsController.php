@@ -425,7 +425,9 @@ class LoginDetailsController extends Controller
                 $className = trim((string) ($profile['class_name'] ?? ''));
                 $studentEducationLevel = $this->normalizeLevelValue((string) ($studentLevelByUserId[$userId] ?? ''));
                 $profileLevel = $this->normalizeLevelValue((string) ($profile['level'] ?? ''));
-                $level = $studentEducationLevel !== '' ? $studentEducationLevel : $profileLevel;
+                // Current class placement is authoritative. Stored student
+                // levels can be stale after promotion or class correction.
+                $level = $profileLevel !== '' ? $profileLevel : $studentEducationLevel;
                 $department = trim((string) ($profile['department'] ?? ''));
             }
 
