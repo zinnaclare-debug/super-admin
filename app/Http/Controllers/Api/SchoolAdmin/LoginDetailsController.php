@@ -270,6 +270,7 @@ class LoginDetailsController extends Controller
         );
 
         $studentProfileByStudentId = [];
+        $currentEnrollmentStudentIds = [];
         $studentIds = collect(array_values($studentIdByUserId))->filter()->values();
         if (
             $studentIds->isNotEmpty()
@@ -315,6 +316,7 @@ class LoginDetailsController extends Controller
                     ];
                 })
                 ->all();
+            $currentEnrollmentStudentIds = array_map('intval', array_keys($studentProfileByStudentId));
         }
 
         if (
@@ -377,6 +379,12 @@ class LoginDetailsController extends Controller
             foreach ($classStudentQuery->get() as $row) {
                 $studentId = (int) ($row->student_id ?? 0);
                 if ($studentId < 1) {
+                    continue;
+                }
+
+                // Match the Users page: a current-term enrollment is more
+                // authoritative than a session membership fallback.
+                if (in_array($studentId, $currentEnrollmentStudentIds, true)) {
                     continue;
                 }
 
