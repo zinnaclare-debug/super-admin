@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../services/api";
 import portfolioUpdateArt from "../../assets/website-admin/portfolio-update.svg";
 import heatmapArt from "../../assets/website-admin/heatmap.svg";
@@ -61,11 +61,29 @@ function normalizeSocialLinks(value = {}) {
 const emptyWebsiteContent = {
   hero_title: "",
   hero_subtitle: "",
+  hero_media_type: "image",
+  hero_media_path: "",
+  hero_media_url: "",
   about_title: "",
   about_text: "",
   core_values_text: "",
   vision_text: "",
   mission_text: "",
+  faq_items: [],
+  directorates: [],
+  head_of_school_name: "",
+  head_of_school_title: "Head of School",
+  head_of_school_speech: "",
+  head_of_school_photo_path: "",
+  head_of_school_photo_url: "",
+  head_boy_name: "",
+  head_boy_speech: "",
+  head_boy_photo_path: "",
+  head_boy_photo_url: "",
+  head_girl_name: "",
+  head_girl_speech: "",
+  head_girl_photo_path: "",
+  head_girl_photo_url: "",
   core_functions_title: "",
   contact_section_title: "",
   contact_section_intro: "",
@@ -133,6 +151,7 @@ function WebsiteField({ label, children, wide = false }) {
 }
 
 export default function WebsiteAdmin() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -141,6 +160,12 @@ export default function WebsiteAdmin() {
   const [contents, setContents] = useState([]);
   const [showCreateContent, setShowCreateContent] = useState(false);
   const [contentForm, setContentForm] = useState(emptyContentForm);
+  const [websiteFiles, setWebsiteFiles] = useState({
+    hero_media_file: null,
+    head_of_school_photo_file: null,
+    head_boy_photo_file: null,
+    head_girl_photo_file: null,
+  });
 
   const isEditingContent = Boolean(contentForm.id);
   const totalSelectedImages = contentForm.existingImages.length + contentForm.photos.length;
@@ -201,10 +226,17 @@ export default function WebsiteAdmin() {
   const saveWebsite = async () => {
     setSaving(true);
     try {
-      await api.put("/api/school-admin/website", {
-        website_content: websiteContent,
+      const formData = new FormData();
+      formData.append("_method", "PUT");
+      formData.append("website_content", JSON.stringify(websiteContent));
+      Object.entries(websiteFiles).forEach(([key, file]) => {
+        if (file) formData.append(key, file);
+      });
+      await api.post("/api/school-admin/website", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
       });
       alert("School website content saved.");
+      setWebsiteFiles({ hero_media_file: null, head_of_school_photo_file: null, head_boy_photo_file: null, head_girl_photo_file: null });
       await loadWebsite();
     } catch (err) {
       const validationError = Object.values(err?.response?.data?.errors || {}).flat()[0];
@@ -212,6 +244,25 @@ export default function WebsiteAdmin() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const updateWebsiteEntry = (field, index, key, value) => {
+    setWebsiteContent((current) => ({
+      ...current,
+      [field]: (current[field] || []).map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry),
+    }));
+  };
+
+  const addWebsiteEntry = (field, emptyEntry) => {
+    setWebsiteContent((current) => ({ ...current, [field]: [...(current[field] || []), emptyEntry] }));
+  };
+
+  const removeWebsiteEntry = (field, index) => {
+    setWebsiteContent((current) => ({ ...current, [field]: (current[field] || []).filter((_, entryIndex) => entryIndex !== index) }));
+  };
+
+  const handleWebsiteFile = (field, event) => {
+    setWebsiteFiles((current) => ({ ...current, [field]: event.target.files?.[0] || null }));
   };
 
   const clearCreateContentFlag = () => {
@@ -337,6 +388,9 @@ export default function WebsiteAdmin() {
             <span>Content publishing</span>
           </div>
           <div className="website-admin-hero-actions">
+            <button type="button" className="website-admin-button website-admin-button--ghost" onClick={() => navigate("/school/dashboard")}>
+              Back to Dashboard
+            </button>
             <button type="button" onClick={saveWebsite} disabled={saving}>
               {saving ? "Saving..." : "Save Website"}
             </button>
@@ -400,6 +454,19 @@ export default function WebsiteAdmin() {
             <textarea rows="4" value={websiteContent.hero_subtitle} onChange={(e) => updateWebsiteContent("hero_subtitle", e.target.value)} />
           </WebsiteField>
 
+          <WebsiteField label="Hero Media Type">
+            <select value={websiteContent.hero_media_type} onChange={(e) => updateWebsiteContent("hero_media_type", e.target.value)}>
+              <option value="image">Photo</option>
+              <option value="video">Video</option>
+            </select>
+          </WebsiteField>
+
+          <WebsiteField label="Hero Photo or Video" wide>
+            <input type="file" accept={websiteContent.hero_media_type === "video" ? "video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/webp"} onChange={(e) => handleWebsiteFile("hero_media_file", e)} />
+            <small className="website-admin-help">Upload a photo or video shown immediately below the navigation. Existing media stays in place until a new file is uploaded.</small>
+            {websiteContent.hero_media_url ? <a href={websiteContent.hero_media_url} target="_blank" rel="noreferrer" className="website-admin-preview-link">Open current hero media</a> : null}
+          </WebsiteField>
+
           <WebsiteField label="Core Functions Title">
             <input value={websiteContent.core_functions_title} onChange={(e) => updateWebsiteContent("core_functions_title", e.target.value)} />
           </WebsiteField>
@@ -427,6 +494,44 @@ export default function WebsiteAdmin() {
           <WebsiteField label="Mission" wide>
             <textarea rows="5" value={websiteContent.mission_text} onChange={(e) => updateWebsiteContent("mission_text", e.target.value)} placeholder="What mission drives the school?" />
           </WebsiteField>
+
+          <div className="website-admin-subsection website-admin-field--wide">
+            <div className="website-admin-subsection-head">
+              <div><h3>Head of School Speech</h3><p>Large leadership photo and welcome message shown below the hero.</p></div>
+            </div>
+            <div className="website-admin-form-grid">
+              <WebsiteField label="Name"><input value={websiteContent.head_of_school_name} onChange={(e) => updateWebsiteContent("head_of_school_name", e.target.value)} /></WebsiteField>
+              <WebsiteField label="Title"><input value={websiteContent.head_of_school_title} onChange={(e) => updateWebsiteContent("head_of_school_title", e.target.value)} /></WebsiteField>
+              <WebsiteField label="Photo" wide><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handleWebsiteFile("head_of_school_photo_file", e)} />{websiteContent.head_of_school_photo_url ? <a href={websiteContent.head_of_school_photo_url} target="_blank" rel="noreferrer" className="website-admin-preview-link">Open current photo</a> : null}</WebsiteField>
+              <WebsiteField label="Speech" wide><textarea rows="7" value={websiteContent.head_of_school_speech} onChange={(e) => updateWebsiteContent("head_of_school_speech", e.target.value)} /></WebsiteField>
+            </div>
+          </div>
+
+          <div className="website-admin-subsection website-admin-field--wide">
+            <div className="website-admin-subsection-head"><div><h3>Head Boy and Head Girl</h3><p>These appear as smaller leadership cards beside the Head of School on wide screens.</p></div></div>
+            <div className="website-admin-form-grid">
+              <WebsiteField label="Head Boy Name"><input value={websiteContent.head_boy_name} onChange={(e) => updateWebsiteContent("head_boy_name", e.target.value)} /></WebsiteField>
+              <WebsiteField label="Head Girl Name"><input value={websiteContent.head_girl_name} onChange={(e) => updateWebsiteContent("head_girl_name", e.target.value)} /></WebsiteField>
+              <WebsiteField label="Head Boy Photo"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handleWebsiteFile("head_boy_photo_file", e)} />{websiteContent.head_boy_photo_url ? <a href={websiteContent.head_boy_photo_url} target="_blank" rel="noreferrer" className="website-admin-preview-link">Open current photo</a> : null}</WebsiteField>
+              <WebsiteField label="Head Girl Photo"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handleWebsiteFile("head_girl_photo_file", e)} />{websiteContent.head_girl_photo_url ? <a href={websiteContent.head_girl_photo_url} target="_blank" rel="noreferrer" className="website-admin-preview-link">Open current photo</a> : null}</WebsiteField>
+              <WebsiteField label="Head Boy Speech"><textarea rows="5" value={websiteContent.head_boy_speech} onChange={(e) => updateWebsiteContent("head_boy_speech", e.target.value)} /></WebsiteField>
+              <WebsiteField label="Head Girl Speech"><textarea rows="5" value={websiteContent.head_girl_speech} onChange={(e) => updateWebsiteContent("head_girl_speech", e.target.value)} /></WebsiteField>
+            </div>
+          </div>
+
+          <div className="website-admin-subsection website-admin-field--wide">
+            <div className="website-admin-subsection-head"><div><h3>Frequently Asked Questions</h3><p>Add as many school-specific questions and answers as visitors need.</p></div><button type="button" className="website-admin-button website-admin-button--ghost" onClick={() => addWebsiteEntry("faq_items", { question: "", answer: "" })}>Add FAQ</button></div>
+            <div className="website-admin-repeat-list">
+              {(websiteContent.faq_items || []).map((item, index) => <div className="website-admin-repeat-card" key={`faq-${index}`}><input placeholder="Question" value={item.question} onChange={(e) => updateWebsiteEntry("faq_items", index, "question", e.target.value)} /><textarea rows="3" placeholder="Answer" value={item.answer} onChange={(e) => updateWebsiteEntry("faq_items", index, "answer", e.target.value)} /><button type="button" className="website-admin-button website-admin-button--danger" onClick={() => removeWebsiteEntry("faq_items", index)}>Remove</button></div>)}
+            </div>
+          </div>
+
+          <div className="website-admin-subsection website-admin-field--wide">
+            <div className="website-admin-subsection-head"><div><h3>Directorate &amp; Units</h3><p>Create a heading and content block for every directorate or unit. Nothing is hardcoded.</p></div><button type="button" className="website-admin-button website-admin-button--ghost" onClick={() => addWebsiteEntry("directorates", { heading: "", content: "" })}>Add Directorate / Unit</button></div>
+            <div className="website-admin-repeat-list">
+              {(websiteContent.directorates || []).map((item, index) => <div className="website-admin-repeat-card" key={`directorate-${index}`}><input placeholder="Directorate or unit heading" value={item.heading} onChange={(e) => updateWebsiteEntry("directorates", index, "heading", e.target.value)} /><textarea rows="4" placeholder="Describe this directorate or unit" value={item.content} onChange={(e) => updateWebsiteEntry("directorates", index, "content", e.target.value)} /><button type="button" className="website-admin-button website-admin-button--danger" onClick={() => removeWebsiteEntry("directorates", index)}>Remove</button></div>)}
+            </div>
+          </div>
         </div>
 
         <div className="website-admin-toggle-row">

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\School;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class SchoolPublicWebsiteData
@@ -58,11 +59,29 @@ class SchoolPublicWebsiteData
             'hero_title' => self::string($value['hero_title'] ?? null, $schoolName !== '' ? "Welcome to {$schoolName}" : 'Welcome to Our School', 160),
             'hero_subtitle' => self::string($value['hero_subtitle'] ?? null, '', 600),
             'motto' => self::string($value['motto'] ?? null, '', 255),
+            'hero_media_type' => self::mediaType($value['hero_media_type'] ?? null),
+            'hero_media_path' => self::string($value['hero_media_path'] ?? null, '', 500),
+            'hero_media_url' => self::mediaUrl($value['hero_media_path'] ?? null, $value['hero_media_url'] ?? null),
             'about_title' => self::string($value['about_title'] ?? null, 'About Our School', 120),
             'about_text' => self::string($value['about_text'] ?? null, $schoolName !== '' ? "Learn more about {$schoolName}, our values, and the learning experience we provide for every child." : 'Learn more about our values and learning experience.', 3000),
             'core_values_text' => self::string($value['core_values_text'] ?? null, '', 3000),
             'vision_text' => self::string($value['vision_text'] ?? null, '', 3000),
             'mission_text' => self::string($value['mission_text'] ?? null, '', 3000),
+            'faq_items' => self::normalizeWebsiteEntries($value['faq_items'] ?? [], 'question', 'answer', 255, 3000),
+            'directorates' => self::normalizeWebsiteEntries($value['directorates'] ?? [], 'heading', 'content', 160, 3000),
+            'head_of_school_name' => self::string($value['head_of_school_name'] ?? null, (string) ($school?->head_of_school_name ?? ''), 160),
+            'head_of_school_title' => self::string($value['head_of_school_title'] ?? null, 'Head of School', 120),
+            'head_of_school_speech' => self::string($value['head_of_school_speech'] ?? null, '', 5000),
+            'head_of_school_photo_path' => self::string($value['head_of_school_photo_path'] ?? null, '', 500),
+            'head_of_school_photo_url' => self::mediaUrl($value['head_of_school_photo_path'] ?? null, $value['head_of_school_photo_url'] ?? null),
+            'head_boy_name' => self::string($value['head_boy_name'] ?? null, '', 160),
+            'head_boy_speech' => self::string($value['head_boy_speech'] ?? null, '', 3000),
+            'head_boy_photo_path' => self::string($value['head_boy_photo_path'] ?? null, '', 500),
+            'head_boy_photo_url' => self::mediaUrl($value['head_boy_photo_path'] ?? null, $value['head_boy_photo_url'] ?? null),
+            'head_girl_name' => self::string($value['head_girl_name'] ?? null, '', 160),
+            'head_girl_speech' => self::string($value['head_girl_speech'] ?? null, '', 3000),
+            'head_girl_photo_path' => self::string($value['head_girl_photo_path'] ?? null, '', 500),
+            'head_girl_photo_url' => self::mediaUrl($value['head_girl_photo_path'] ?? null, $value['head_girl_photo_url'] ?? null),
             'admissions_intro' => self::string($value['admissions_intro'] ?? null, 'Complete the application form to begin admission processing for your child.', 1200),
             'address' => self::string($value['address'] ?? null, $location, 255),
             'contact_email' => self::string($value['contact_email'] ?? null, $contactEmail, 255),
@@ -303,6 +322,48 @@ class SchoolPublicWebsiteData
         }
 
         return $normalized;
+    }
+
+    private static function normalizeWebsiteEntries(mixed $value, string $headingKey, string $contentKey, int $headingMax, int $contentMax): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        return collect($value)
+            ->map(function ($entry) use ($headingKey, $contentKey, $headingMax, $contentMax) {
+                $entry = is_array($entry) ? $entry : [];
+                return [
+                    $headingKey => self::string($entry[$headingKey] ?? null, '', $headingMax),
+                    $contentKey => self::string($entry[$contentKey] ?? null, '', $contentMax),
+                ];
+            })
+            ->filter(fn (array $entry) => $entry[$headingKey] !== '' || $entry[$contentKey] !== '')
+            ->values()
+            ->all();
+    }
+
+    private static function mediaType(mixed $value): string
+    {
+        return in_array(strtolower(trim((string) $value)), ['image', 'video'], true)
+            ? strtolower(trim((string) $value))
+            : 'image';
+    }
+
+    private static function mediaUrl(mixed $path, mixed $url): string
+    {
+        $path = trim((string) ($path ?? ''));
+        if ($path !== '') {
+            $storedUrl = Storage::disk('public')->url($path);
+            if ($storedUrl !== '') {
+                return str_starts_with($storedUrl, 'http://') || str_starts_with($storedUrl, 'https://')
+                    ? $storedUrl
+                    : url($storedUrl);
+            }
+        }
+
+        $url = trim((string) ($url ?? ''));
+        return $url !== '' && filter_var($url, FILTER_VALIDATE_URL) ? $url : '';
     }
 
     private static function socialUrl(string $platform, mixed $value): string

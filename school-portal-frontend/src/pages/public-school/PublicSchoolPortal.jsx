@@ -113,6 +113,35 @@ function ContactWidget({ icon, title, value, children }) {
   );
 }
 
+function PublicNavGroup({ label, items, onNavigate }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div
+      className={`school-site-nav-group${open ? " is-open" : ""}`}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className="school-site-nav-group-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {label}<span aria-hidden="true">⌄</span>
+      </button>
+      <div className="school-site-nav-dropdown">
+        {items.map((item) => (
+          <NavLink key={item.key} to={item.href} onClick={() => { setOpen(false); onNavigate(); }}>
+            <strong>{item.label}</strong>
+            {item.description ? <small>{item.description}</small> : null}
+          </NavLink>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const CONTENT_PREVIEW_LIMIT = 100;
 const QUESTIONS_PER_PAGE = 4;
 const SOCIAL_PLATFORM_META = {
@@ -511,9 +540,30 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
 
   const navItems = [
     { key: "home", label: "Home", href: "/", visible: true },
-    { key: "apply", label: "Apply Now", href: "/apply-now", visible: Boolean(website.show_apply_now) },
-    { key: "exam", label: "Entrance Exam", href: "/entrance-exam", visible: Boolean(website.show_entrance_exam) },
-    { key: "verify", label: "Verify Score", href: "/verify-score", visible: Boolean(website.show_verify_score) },
+    {
+      key: "about",
+      label: "About",
+      type: "group",
+      visible: true,
+      items: [
+        { key: "about-us", label: "About Us", href: "/#about-us", description: "Who we are" },
+        { key: "vision", label: "Vision", href: "/#vision", description: "What guides us" },
+        { key: "mission", label: "Mission", href: "/#mission", description: "What we do" },
+        { key: "faq", label: "FAQ", href: "/#faq", description: "Common questions" },
+      ],
+    },
+    {
+      key: "application",
+      label: "Application",
+      type: "group",
+      visible: Boolean(website.show_apply_now || website.show_entrance_exam || website.show_verify_score),
+      items: [
+        ...(website.show_apply_now ? [{ key: "apply", label: "Apply Now", href: "/apply-now", description: "Start an application" }] : []),
+        ...(website.show_entrance_exam ? [{ key: "exam", label: "Entrance Exam", href: "/entrance-exam", description: "Take the school exam" }] : []),
+        ...(website.show_verify_score ? [{ key: "verify", label: "Verify Score", href: "/verify-score", description: "Check an exam result" }] : []),
+      ],
+    },
+    { key: "directorates", label: "Directorate & Units", href: "/#directorates", visible: Boolean(website.directorates?.length) },
     { key: "login", label: "Login", href: "/login", visible: true },
   ].filter((item) => item.visible);
 
@@ -648,15 +698,19 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
         </button>
         <nav className={`school-site-links${isPublicMenuOpen ? " is-open" : ""}`}>
           {navItems.map((item) => (
-            <NavLink
-              key={item.key}
-              to={item.href}
-              end={item.key === "home"}
-              className={({ isActive }) => (isActive ? "is-active" : "")}
-              onClick={() => setIsPublicMenuOpen(false)}
-            >
-              {item.label}
-            </NavLink>
+            item.type === "group" ? (
+              <PublicNavGroup key={item.key} label={item.label} items={item.items} onNavigate={() => setIsPublicMenuOpen(false)} />
+            ) : (
+              <NavLink
+                key={item.key}
+                to={item.href}
+                end={item.key === "home"}
+                className={({ isActive }) => (isActive ? "is-active" : "")}
+                onClick={() => setIsPublicMenuOpen(false)}
+              >
+                {item.label}
+              </NavLink>
+            )
           ))}
         </nav>
       </header>
@@ -675,6 +729,21 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
 
       {page === "home" ? (
         <main className="school-site-main school-site-main--home">
+          <section className="school-site-hero-media" aria-label={`${school.name} school feature`}>
+            {website.hero_media_url ? (
+              website.hero_media_type === "video" ? (
+                <video src={toAbsoluteUrl(website.hero_media_url)} controls playsInline preload="metadata" />
+              ) : (
+                <img src={toAbsoluteUrl(website.hero_media_url)} alt={website.hero_title || `${school.name} school`} />
+              )
+            ) : (
+              <div className="school-site-hero-media-placeholder">
+                <span>School feature</span>
+                <strong>{website.hero_title || school.name}</strong>
+              </div>
+            )}
+          </section>
+
           <section className="school-site-hero">
             <div>
               <h1>{website.hero_title || `Welcome to ${school.name}`}</h1>
@@ -687,12 +756,61 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             </div>
           </section>
 
+          {(website.head_of_school_name || website.head_of_school_speech || website.head_of_school_photo_url || website.head_boy_name || website.head_girl_name) ? (
+            <section className="school-site-leadership-section school-site-section" aria-label="School leadership messages">
+              <div className="school-site-content-head">
+                <div>
+                  <span className="school-site-eyebrow">Our voices</span>
+                  <h2>Meet the school leaders</h2>
+                </div>
+              </div>
+              <div className="school-site-leadership-grid">
+                {website.head_of_school_name || website.head_of_school_speech || website.head_of_school_photo_url ? (
+                  <article className="school-site-leader-card school-site-leader-card--head">
+                    <div className="school-site-leader-photo">
+                      {website.head_of_school_photo_url ? <img src={toAbsoluteUrl(website.head_of_school_photo_url)} alt={website.head_of_school_name || "Head of School"} /> : <span>{website.head_of_school_name?.slice(0, 1) || "H"}</span>}
+                    </div>
+                    <div className="school-site-leader-copy">
+                      <span className="school-site-eyebrow">{website.head_of_school_title || "Head of School"}</span>
+                      <h3>{website.head_of_school_name || "Head of School"}</h3>
+                      {website.head_of_school_speech ? <p>{website.head_of_school_speech}</p> : null}
+                    </div>
+                  </article>
+                ) : null}
+                {website.head_boy_name || website.head_boy_speech || website.head_boy_photo_url ? (
+                  <article className="school-site-leader-card">
+                    <div className="school-site-leader-photo">
+                      {website.head_boy_photo_url ? <img src={toAbsoluteUrl(website.head_boy_photo_url)} alt={website.head_boy_name || "Head Boy"} /> : <span>{website.head_boy_name?.slice(0, 1) || "B"}</span>}
+                    </div>
+                    <div className="school-site-leader-copy">
+                      <span className="school-site-eyebrow">Head Boy</span>
+                      <h3>{website.head_boy_name || "Head Boy"}</h3>
+                      {website.head_boy_speech ? <p>{website.head_boy_speech}</p> : null}
+                    </div>
+                  </article>
+                ) : null}
+                {website.head_girl_name || website.head_girl_speech || website.head_girl_photo_url ? (
+                  <article className="school-site-leader-card">
+                    <div className="school-site-leader-photo">
+                      {website.head_girl_photo_url ? <img src={toAbsoluteUrl(website.head_girl_photo_url)} alt={website.head_girl_name || "Head Girl"} /> : <span>{website.head_girl_name?.slice(0, 1) || "G"}</span>}
+                    </div>
+                    <div className="school-site-leader-copy">
+                      <span className="school-site-eyebrow">Head Girl</span>
+                      <h3>{website.head_girl_name || "Head Girl"}</h3>
+                      {website.head_girl_speech ? <p>{website.head_girl_speech}</p> : null}
+                    </div>
+                  </article>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
           <section className="school-site-section school-site-cards">
             {overviewSections.map((section) => {
               const isExpanded = !!expandedOverviewSections[section.key];
               const shouldShowContent = !isCompactOverviewScreen || isExpanded;
               return (
-                <article key={section.key} className="school-site-overview-card">
+                <article id={section.key === "about" ? "about-us" : section.key} key={section.key} className="school-site-overview-card">
                   <div className="school-site-overview-head">
                     <h3>{section.title}</h3>
                     {isCompactOverviewScreen ? (
@@ -711,14 +829,25 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             })}
           </section>
 
-          <section className="school-site-content-section school-site-section">
-            <div className="school-site-content-head">
-              <div>
-                <h2>School Contents</h2>
-                <p>Highlights, updates, and important stories from the school community.</p>
+          {website.faq_items?.length ? (
+            <section id="faq" className="school-site-section school-site-faq-section">
+              <div className="school-site-content-head"><div><span className="school-site-eyebrow">Help desk</span><h2>Frequently Asked Questions</h2></div></div>
+              <div className="school-site-faq-grid">
+                {website.faq_items.map((item, index) => <details key={`${item.question}-${index}`}><summary>{item.question}</summary><p>{item.answer}</p></details>)}
               </div>
-            </div>
+            </section>
+          ) : null}
 
+          {website.directorates?.length ? (
+            <section id="directorates" className="school-site-section school-site-directorates-section">
+              <div className="school-site-content-head"><div><span className="school-site-eyebrow">Structure</span><h2>Directorate &amp; Units</h2></div></div>
+              <div className="school-site-directorates-grid">
+                {website.directorates.map((item, index) => <article key={`${item.heading}-${index}`}><h3>{item.heading}</h3><p>{item.content}</p></article>)}
+              </div>
+            </section>
+          ) : null}
+
+          <section className="school-site-content-section school-site-section">
             {contentLoading ? <p className="school-site-content-empty">Loading school contents...</p> : null}
 
             {!contentLoading && contentItems.length > 0 ? contentItems.map((item) => {
@@ -781,6 +910,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             ) : null}
           </section>
 
+          <footer className="school-site-footer">
           <section className="school-site-contact-row">
             <ContactWidget icon={<PinIcon />} title="Visit the Campus" value={contactAddress || "Address coming soon"}>
               {mapHref ? (
@@ -842,6 +972,16 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
               </div>
             </section>
           ) : null}
+          <div className="school-site-footer-credit">
+            <div className="school-site-footer-mark">
+              <span className="school-site-footer-c">{"\u00A9"}</span>
+              <span>{currentYear}</span>
+            </div>
+            <a className="school-site-footer-link" href="mailto:lytebridgeinfo@gmail.com">
+              DESIGNED BY LYTE BRIDGE
+            </a>
+          </div>
+          </footer>
         </main>
       ) : null}
 
@@ -1137,17 +1277,6 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
         </div>
       ) : null}
 
-      {!hideExamChrome ? (
-      <footer className="school-site-footer">
-        <div className="school-site-footer-mark">
-          <span className="school-site-footer-c">{"\u00A9"}</span>
-          <span>{currentYear}</span>
-        </div>
-        <a className="school-site-footer-link" href="mailto:lytebridgeinfo@gmail.com">
-          DESIGNED BY LYTE BRIDGE
-        </a>
-      </footer>
-      ) : null}
     </div>
   );
 }

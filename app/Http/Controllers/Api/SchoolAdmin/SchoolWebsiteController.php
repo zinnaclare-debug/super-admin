@@ -72,6 +72,13 @@ class SchoolWebsiteController extends Controller
     {
         $school = $this->schoolFromRequest($request);
 
+        // Multipart form requests carry the website JSON as a string.
+        $rawWebsiteContent = $request->input('website_content', []);
+        if (is_string($rawWebsiteContent)) {
+            $rawWebsiteContent = json_decode($rawWebsiteContent, true) ?: [];
+            $request->merge(['website_content' => $rawWebsiteContent]);
+        }
+
         $payload = $request->validate([
             'website_content' => ['required', 'array'],
             'website_content.hero_title' => ['nullable', 'string', 'max:160'],
@@ -81,6 +88,32 @@ class SchoolWebsiteController extends Controller
             'website_content.core_values_text' => ['nullable', 'string', 'max:3000'],
             'website_content.vision_text' => ['nullable', 'string', 'max:3000'],
             'website_content.mission_text' => ['nullable', 'string', 'max:3000'],
+            'website_content.hero_media_type' => ['nullable', Rule::in(['image', 'video'])],
+            'website_content.hero_media_path' => ['nullable', 'string', 'max:500'],
+            'website_content.hero_media_url' => ['nullable', 'string', 'max:2000'],
+            'website_content.faq_items' => ['nullable', 'array', 'max:30'],
+            'website_content.faq_items.*.question' => ['nullable', 'string', 'max:255'],
+            'website_content.faq_items.*.answer' => ['nullable', 'string', 'max:3000'],
+            'website_content.directorates' => ['nullable', 'array', 'max:30'],
+            'website_content.directorates.*.heading' => ['nullable', 'string', 'max:160'],
+            'website_content.directorates.*.content' => ['nullable', 'string', 'max:3000'],
+            'website_content.head_of_school_name' => ['nullable', 'string', 'max:160'],
+            'website_content.head_of_school_title' => ['nullable', 'string', 'max:120'],
+            'website_content.head_of_school_speech' => ['nullable', 'string', 'max:5000'],
+            'website_content.head_of_school_photo_path' => ['nullable', 'string', 'max:500'],
+            'website_content.head_of_school_photo_url' => ['nullable', 'string', 'max:2000'],
+            'website_content.head_boy_name' => ['nullable', 'string', 'max:160'],
+            'website_content.head_boy_speech' => ['nullable', 'string', 'max:3000'],
+            'website_content.head_boy_photo_path' => ['nullable', 'string', 'max:500'],
+            'website_content.head_boy_photo_url' => ['nullable', 'string', 'max:2000'],
+            'website_content.head_girl_name' => ['nullable', 'string', 'max:160'],
+            'website_content.head_girl_speech' => ['nullable', 'string', 'max:3000'],
+            'website_content.head_girl_photo_path' => ['nullable', 'string', 'max:500'],
+            'website_content.head_girl_photo_url' => ['nullable', 'string', 'max:2000'],
+            'hero_media_file' => ['nullable', 'file', 'mimes:mp4,webm,mov,jpg,jpeg,png,webp', 'max:20480'],
+            'head_of_school_photo_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'head_boy_photo_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'head_girl_photo_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'website_content.admissions_intro' => ['nullable', 'string', 'max:1200'],
             'website_content.address' => ['nullable', 'string', 'max:255'],
             'website_content.contact_email' => ['nullable', 'email', 'max:255'],
@@ -117,7 +150,24 @@ class SchoolWebsiteController extends Controller
             }],
         ]);
 
-        $school->website_content = SchoolPublicWebsiteData::normalizeWebsiteContent($payload['website_content'] ?? [], $school);
+        $websiteContent = array_merge((array) $school->website_content, $payload['website_content'] ?? []);
+        $uploadTargets = [
+            'hero_media_file' => ['path' => 'hero_media_path', 'directory' => 'website-media'],
+            'head_of_school_photo_file' => ['path' => 'head_of_school_photo_path', 'directory' => 'website-leaders'],
+            'head_boy_photo_file' => ['path' => 'head_boy_photo_path', 'directory' => 'website-leaders'],
+            'head_girl_photo_file' => ['path' => 'head_girl_photo_path', 'directory' => 'website-leaders'],
+        ];
+
+        foreach ($uploadTargets as $fileKey => $target) {
+            if ($request->hasFile($fileKey)) {
+                $websiteContent[$target['path']] = $request->file($fileKey)->store(
+                    "schools/{$school->id}/{$target['directory']}",
+                    'public'
+                );
+            }
+        }
+
+        $school->website_content = SchoolPublicWebsiteData::normalizeWebsiteContent($websiteContent, $school);
         $school->save();
 
         return response()->json([
