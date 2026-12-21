@@ -174,7 +174,9 @@
 }
 
 .school-site-main--home .school-site-motto-box {
-  background: #ffffff;
+  border-color: rgba(153, 246, 228, 0.28);
+  background: rgba(15, 23, 42, 0.2);
+  color: #99f6e4;
 }
 
 .school-site-main--home .school-site-section {
@@ -196,7 +198,16 @@
   grid-template-columns: 1fr;
   gap: 24px;
   align-items: stretch;
-  padding: 30px 0 24px;
+  margin-top: 24px;
+  padding: clamp(30px, 5vw, 54px) clamp(24px, 6vw, 72px) 34px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 28px 28px 0 0;
+  color: #f8fafc;
+  background:
+    radial-gradient(circle at 82% 15%, rgba(45, 212, 191, 0.32), transparent 32%),
+    linear-gradient(120deg, #082f49 0%, var(--school-primary) 56%, #0f766e 100%);
+  box-shadow: 0 24px 48px rgba(8, 47, 73, 0.18);
+  overflow: hidden;
 }
 
 .school-site-hero h1,
@@ -205,11 +216,25 @@
   margin: 0 0 12px;
 }
 
+.school-site-hero h1 {
+  max-width: 780px;
+  color: #ffffff;
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
 .school-site-hero p,
 .school-site-section p,
 .school-site-contact-card p {
   line-height: 1.6;
   color: #334155;
+}
+
+.school-site-hero p {
+  max-width: 720px;
+  color: rgba(241, 245, 249, 0.86);
+  font-size: clamp(1rem, 1.7vw, 1.2rem);
 }
 
 .school-site-hero-actions,
@@ -230,9 +255,9 @@
   margin: 0 0 16px;
   padding: 10px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 118, 110, 0.18);
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--school-accent);
+  border: 1px solid rgba(153, 246, 228, 0.28);
+  background: rgba(15, 23, 42, 0.2);
+  color: #99f6e4;
   font-weight: 700;
 }
 
@@ -249,6 +274,17 @@
   color: #fff;
   display: inline-flex;
   justify-content: center;
+}
+
+.school-site-hero-actions a {
+  background: #f8fafc;
+  color: #082f49;
+  box-shadow: 0 12px 24px rgba(2, 6, 23, 0.16);
+}
+
+.school-site-hero-actions a:hover {
+  background: #ccfbf1;
+  color: #134e4a;
 }
 
 .school-site-section,
@@ -621,11 +657,13 @@
 .school-site-hero-media {
   width: 100%;
   min-height: 360px;
-  margin-top: 24px;
+  margin-top: 0;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 0 0 28px 28px;
+  border: 1px solid rgba(8, 47, 73, 0.18);
+  border-top: 0;
   background: #0f172a;
-  box-shadow: 0 26px 55px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 26px 55px rgba(8, 47, 73, 0.18);
 }
 
 .school-site-hero-media img,
@@ -726,6 +764,31 @@
 .school-site-faq-section,
 .school-site-directorates-section {
   margin-top: 24px;
+}
+
+.school-site-form-page {
+  padding-top: 24px;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(45, 212, 191, 0.14), transparent 30%),
+    radial-gradient(circle at 90% 20%, rgba(251, 191, 36, 0.13), transparent 28%);
+}
+
+.school-site-form-page > .school-site-section {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 48%, #eff6ff 100%);
+  border-color: rgba(14, 116, 144, 0.18);
+  box-shadow: 0 24px 54px rgba(8, 47, 73, 0.1);
+}
+
+.school-site-form-page > .school-site-section h1 {
+  color: #082f49;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+}
+
+.school-site-form-page .school-site-form {
+  padding: 20px;
+  border: 1px solid rgba(14, 116, 144, 0.14);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .school-site-faq-grid,
@@ -1213,7 +1276,8 @@
   .school-site-main--home .school-site-contact-widget,
   .school-site-main--home .school-site-social-card,
   .school-site-main--home .school-site-motto-box {
-    background: #ffffff;
+    background: rgba(15, 23, 42, 0.2);
+    color: #99f6e4;
   }
 
   .school-site-social-grid {

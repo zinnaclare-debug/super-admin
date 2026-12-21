@@ -790,6 +790,18 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
 
       {page === "home" ? (
         <main className="school-site-main school-site-main--home">
+          <section className="school-site-hero" data-scroll-reveal>
+            <div>
+              <h1>{website.hero_title || `Welcome to ${school.name}`}</h1>
+              {website.motto ? <div className="school-site-motto-box">{website.motto}</div> : null}
+              {website.hero_subtitle ? <p>{website.hero_subtitle}</p> : null}
+              <div className="school-site-hero-actions">
+                {website.show_apply_now ? <Link to="/apply-now">Apply Now</Link> : null}
+                {website.show_entrance_exam ? <Link to="/entrance-exam">Entrance Exam</Link> : null}
+              </div>
+            </div>
+          </section>
+
           <section className="school-site-hero-media" aria-label={`${school.name} school feature`} data-scroll-reveal>
             {website.hero_media_url ? (
               website.hero_media_type === "video" ? (
@@ -803,18 +815,6 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
                 <strong>{website.hero_title || school.name}</strong>
               </div>
             )}
-          </section>
-
-          <section className="school-site-hero" data-scroll-reveal>
-            <div>
-              <h1>{website.hero_title || `Welcome to ${school.name}`}</h1>
-              {website.motto ? <div className="school-site-motto-box">{website.motto}</div> : null}
-              {website.hero_subtitle ? <p>{website.hero_subtitle}</p> : null}
-              <div className="school-site-hero-actions">
-                {website.show_apply_now ? <Link to="/apply-now">Apply Now</Link> : null}
-                {website.show_entrance_exam ? <Link to="/entrance-exam">Entrance Exam</Link> : null}
-              </div>
-            </div>
           </section>
 
           {(website.head_of_school_name || website.head_of_school_speech || website.head_of_school_photo_url || website.head_boy_name || website.head_girl_name) ? (
