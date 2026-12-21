@@ -4,6 +4,9 @@ import api from "../../services/api";
 import { saveDownload } from "../../utils/downloadFile";
 import SuspendedSchoolNotice from "../../components/SuspendedSchoolNotice";
 import { createCbtSecurityFramework } from "../../utils/cbtSecurityFramework";
+import applicationArt from "../../assets/public-school/application.jpg";
+import cbtArt from "../../assets/public-school/cbt.jpg";
+import faqArt from "../../assets/public-school/faq.jpg";
 import "./PublicSchoolPortal.css";
 import "../shared/CbtShowcase.css";
 
@@ -132,7 +135,20 @@ function PublicNavGroup({ label, items, onNavigate }) {
       </button>
       <div className="school-site-nav-dropdown">
         {items.map((item) => (
-          <NavLink key={item.key} to={item.href} onClick={() => { setOpen(false); onNavigate(); }}>
+          <NavLink
+            key={item.key}
+            to={item.href}
+            onClick={(event) => {
+              const target = item.anchor ? document.getElementById(item.anchor) : null;
+              if (target) {
+                event.preventDefault();
+                target.scrollIntoView({ behavior: "smooth", block: "start" });
+                window.history.replaceState(null, "", `/#${item.anchor}`);
+              }
+              setOpen(false);
+              onNavigate();
+            }}
+          >
             <strong>{item.label}</strong>
             {item.description ? <small>{item.description}</small> : null}
           </NavLink>
@@ -252,8 +268,10 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
   const [isPublicMenuOpen, setIsPublicMenuOpen] = useState(false);
   const [isCompactOverviewScreen, setIsCompactOverviewScreen] = useState(() => (typeof window !== "undefined" ? window.innerWidth <= 640 : false));
   const [expandedOverviewSections, setExpandedOverviewSections] = useState({});
+  const [scrollRevealReady, setScrollRevealReady] = useState(false);
   const securityRef = useRef(null);
   const submittingRef = useRef(false);
+  const scrollDirectionRef = useRef("down");
 
 
  
@@ -285,6 +303,34 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
       active = false;
     };
   }, [initialSiteData]);
+
+  useEffect(() => {
+    let lastScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    const handleScroll = () => {
+      const nextScrollY = window.scrollY;
+      scrollDirectionRef.current = nextScrollY >= lastScrollY ? "down" : "up";
+      lastScrollY = nextScrollY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    setScrollRevealReady(true);
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const element = entry.target;
+        element.classList.toggle("is-visible", entry.isIntersecting);
+        element.classList.toggle("from-top", scrollDirectionRef.current === "up");
+        element.classList.toggle("from-bottom", scrollDirectionRef.current !== "up");
+      });
+    }, { threshold: 0.14 });
+
+    document.querySelectorAll("[data-scroll-reveal]").forEach((element) => observer.observe(element));
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      observer.disconnect();
+    };
+  }, [page, siteData]);
 
   useEffect(() => {
     if (page !== "apply") return;
@@ -546,10 +592,10 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
       type: "group",
       visible: true,
       items: [
-        { key: "about-us", label: "About Us", href: "/#about-us", description: "Who we are" },
-        { key: "vision", label: "Vision", href: "/#vision", description: "What guides us" },
-        { key: "mission", label: "Mission", href: "/#mission", description: "What we do" },
-        { key: "faq", label: "FAQ", href: "/#faq", description: "Common questions" },
+        { key: "about-us", label: "About Us", href: "/#about-us", anchor: "about-us", description: "Who we are" },
+        { key: "vision", label: "Vision", href: "/#vision", anchor: "vision", description: "What guides us" },
+        { key: "mission", label: "Mission", href: "/#mission", anchor: "mission", description: "What we do" },
+        { key: "faq", label: "FAQ", href: "/faq", description: "Common questions" },
       ],
     },
     {
@@ -563,7 +609,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
         ...(website.show_verify_score ? [{ key: "verify", label: "Verify Score", href: "/verify-score", description: "Check an exam result" }] : []),
       ],
     },
-    { key: "directorates", label: "Directorate & Units", href: "/#directorates", visible: Boolean(website.directorates?.length) },
+    { key: "directorates", label: "Directorate & Units", href: "/#directorates", anchor: "directorates", visible: Boolean(website.directorates?.length) },
     { key: "login", label: "Login", href: "/login", visible: true },
   ].filter((item) => item.visible);
 
@@ -676,9 +722,14 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
   };
 
   return (
-    <div className="school-site-shell" style={shellStyle}>
+    <div className={`school-site-shell${scrollRevealReady ? " school-site-shell--reveal-ready" : ""}`} style={shellStyle}>
       {!hideExamChrome ? (
         <header className={`school-site-nav${isPublicMenuOpen ? " is-menu-open" : ""}`}>
+        <div className="school-site-nav-topline">
+          {contactPhone ? <a href={`tel:${phoneHref}`}>Phone: {contactPhone}</a> : null}
+          {contactEmail ? <a href={`mailto:${contactEmail}`}>Email: {contactEmail}</a> : null}
+        </div>
+        <div className="school-site-nav-main">
         <div className="school-site-brand">
           {logoUrl ? <img src={logoUrl} alt={`${school.name} logo`} /> : <div className="school-site-brand-mark">{school.name?.slice(0, 1) || "S"}</div>}
           <div>
@@ -706,13 +757,23 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
                 to={item.href}
                 end={item.key === "home"}
                 className={({ isActive }) => (isActive ? "is-active" : "")}
-                onClick={() => setIsPublicMenuOpen(false)}
+                onClick={(event) => {
+                  const targetId = item.anchor;
+                  const target = targetId ? document.getElementById(targetId) : null;
+                  if (target) {
+                    event.preventDefault();
+                    target.scrollIntoView({ behavior: "smooth", block: "start" });
+                    window.history.replaceState(null, "", `/#${targetId}`);
+                  }
+                  setIsPublicMenuOpen(false);
+                }}
               >
                 {item.label}
               </NavLink>
             )
           ))}
         </nav>
+        </div>
       </header>
       ) : null}
 
@@ -729,7 +790,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
 
       {page === "home" ? (
         <main className="school-site-main school-site-main--home">
-          <section className="school-site-hero-media" aria-label={`${school.name} school feature`}>
+          <section className="school-site-hero-media" aria-label={`${school.name} school feature`} data-scroll-reveal>
             {website.hero_media_url ? (
               website.hero_media_type === "video" ? (
                 <video src={toAbsoluteUrl(website.hero_media_url)} controls playsInline preload="metadata" />
@@ -744,7 +805,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             )}
           </section>
 
-          <section className="school-site-hero">
+          <section className="school-site-hero" data-scroll-reveal>
             <div>
               <h1>{website.hero_title || `Welcome to ${school.name}`}</h1>
               {website.motto ? <div className="school-site-motto-box">{website.motto}</div> : null}
@@ -757,7 +818,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
           </section>
 
           {(website.head_of_school_name || website.head_of_school_speech || website.head_of_school_photo_url || website.head_boy_name || website.head_girl_name) ? (
-            <section className="school-site-leadership-section school-site-section" aria-label="School leadership messages">
+            <section className="school-site-leadership-section school-site-section" aria-label="School leadership messages" data-scroll-reveal>
               <div className="school-site-content-head">
                 <div>
                   <span className="school-site-eyebrow">Our voices</span>
@@ -805,7 +866,30 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             </section>
           ) : null}
 
-          <section className="school-site-section school-site-cards">
+          <section className="school-site-resources-section school-site-section" data-scroll-reveal>
+            <div className="school-site-content-head">
+              <div>
+                <span className="school-site-eyebrow">Explore the school</span>
+                <h2>Student Resources &amp; Services</h2>
+              </div>
+            </div>
+            <div className="school-site-resources-grid">
+              <Link to="/apply-now" className="school-site-resource-card school-site-resource-card--apply">
+                <img src={applicationArt} alt="Apply for admission" />
+                <div><span>Admissions</span><h3>Apply</h3><p>Begin an application for entrance admission.</p></div>
+              </Link>
+              <Link to="/entrance-exam" className="school-site-resource-card school-site-resource-card--cbt">
+                <img src={cbtArt} alt="Entrance exam CBT" />
+                <div><span>Assessment</span><h3>Entrance Exam CBT</h3><p>Continue to the school’s computer-based entrance exam.</p></div>
+              </Link>
+              <Link to="/faq" className="school-site-resource-card school-site-resource-card--faq">
+                <img src={faqArt} alt="Frequently asked questions" />
+                <div><span>Support</span><h3>FAQs</h3><p>Find answers to common school questions.</p></div>
+              </Link>
+            </div>
+          </section>
+
+          <section className="school-site-section school-site-cards" data-scroll-reveal>
             {overviewSections.map((section) => {
               const isExpanded = !!expandedOverviewSections[section.key];
               const shouldShowContent = !isCompactOverviewScreen || isExpanded;
@@ -829,17 +913,8 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             })}
           </section>
 
-          {website.faq_items?.length ? (
-            <section id="faq" className="school-site-section school-site-faq-section">
-              <div className="school-site-content-head"><div><span className="school-site-eyebrow">Help desk</span><h2>Frequently Asked Questions</h2></div></div>
-              <div className="school-site-faq-grid">
-                {website.faq_items.map((item, index) => <details key={`${item.question}-${index}`}><summary>{item.question}</summary><p>{item.answer}</p></details>)}
-              </div>
-            </section>
-          ) : null}
-
           {website.directorates?.length ? (
-            <section id="directorates" className="school-site-section school-site-directorates-section">
+            <section id="directorates" className="school-site-section school-site-directorates-section" data-scroll-reveal>
               <div className="school-site-content-head"><div><span className="school-site-eyebrow">Structure</span><h2>Directorate &amp; Units</h2></div></div>
               <div className="school-site-directorates-grid">
                 {website.directorates.map((item, index) => <article key={`${item.heading}-${index}`}><h3>{item.heading}</h3><p>{item.content}</p></article>)}
@@ -847,7 +922,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             </section>
           ) : null}
 
-          <section className="school-site-content-section school-site-section">
+          <section className="school-site-content-section school-site-section" data-scroll-reveal>
             {contentLoading ? <p className="school-site-content-empty">Loading school contents...</p> : null}
 
             {!contentLoading && contentItems.length > 0 ? contentItems.map((item) => {
@@ -982,6 +1057,20 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             </a>
           </div>
           </footer>
+        </main>
+      ) : null}
+
+      {page === "faq" ? (
+        <main className="school-site-main school-site-form-page school-site-faq-page">
+          <section className="school-site-section school-site-faq-section" data-scroll-reveal>
+            <span className="school-site-eyebrow">Help desk</span>
+            <h1>Frequently Asked Questions</h1>
+            {website.faq_items?.length ? (
+              <div className="school-site-faq-grid">
+                {website.faq_items.map((item, index) => <details key={`${item.question}-${index}`} open={index === 0}><summary>{item.question}</summary><p>{item.answer}</p></details>)}
+              </div>
+            ) : <p className="school-site-content-empty">No frequently asked questions have been published yet.</p>}
+          </section>
         </main>
       ) : null}
 

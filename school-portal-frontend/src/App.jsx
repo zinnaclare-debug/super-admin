@@ -148,6 +148,7 @@ function App() {
       <Route path="/apply-now" element={<PublicSchoolPortal page="apply" />} />
       <Route path="/entrance-exam" element={<PublicSchoolPortal page="exam" />} />
       <Route path="/verify-score" element={<PublicSchoolPortal page="verify" />} />
+      <Route path="/faq" element={<PublicSchoolPortal page="faq" />} />
       <Route path="/login" element={<Login />} />
 
       {/* SUPER ADMIN */}
