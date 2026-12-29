@@ -338,7 +338,7 @@ export default function EntranceExamAdmin() {
             <span>{totalQuestions} total entrance question{totalQuestions === 1 ? "" : "s"}</span>
           </div>
           <button type="button" className="payx-btn payx-btn--soft" onClick={() => navigate("/school/dashboard")}>
-            Back to Dashboard
+            ← Back to Dashboard
           </button>
         </div>
 

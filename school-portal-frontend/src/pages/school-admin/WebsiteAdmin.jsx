@@ -389,7 +389,7 @@ export default function WebsiteAdmin() {
           </div>
           <div className="website-admin-hero-actions">
             <button type="button" className="website-admin-button website-admin-button--ghost" onClick={() => navigate("/school/dashboard")}>
-              Back to Dashboard
+              ← Back to Dashboard
             </button>
             <button type="button" onClick={saveWebsite} disabled={saving}>
               {saving ? "Saving..." : "Save Website"}

@@ -628,7 +628,7 @@ function SchoolDashboard({ settingsOnly = false }) {
             <h1>{stats.school_name || "School Settings"}</h1>
             <p className="sd-subtext">Manage school information, behaviour, grading, result availability, and academic session status in one place.</p>
             <div className="sd-actions school-settings__hero-actions">
-              <Link to="/school/dashboard" className="sd-link-button">Back to Dashboard</Link>
+              <Link to="/school/dashboard" className="sd-link-button">← Back to Dashboard</Link>
             </div>
           </div>
           <div className="sd-hero__visual">
