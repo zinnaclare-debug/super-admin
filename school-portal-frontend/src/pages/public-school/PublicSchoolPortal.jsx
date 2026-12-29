@@ -1116,6 +1116,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
               </div>
             ) : null}
           </section>
+          {renderSiteFooter()}
         </main>
       ) : null}
 
@@ -1294,6 +1295,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
               </div>
             ) : null}
           </section>
+          {!hideExamChrome ? renderSiteFooter() : null}
         </main>
       ) : null}
 
@@ -1322,6 +1324,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
               </div>
             ) : null}
           </section>
+          {renderSiteFooter()}
         </main>
       ) : null}
 
