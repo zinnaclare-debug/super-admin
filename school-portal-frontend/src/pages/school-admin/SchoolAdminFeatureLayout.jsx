@@ -16,8 +16,6 @@ const NO_BACK_EXACT_PATHS = new Set([
   "/school/admin/class-progress",
   "/school/admin/teaching",
   "/school/admin/attendant",
-  "/school/admin/website",
-  "/school/admin/entrance-exam",
 ]);
 
 const HEADERLESS_PREFIXES = [
@@ -31,8 +29,6 @@ const HEADERLESS_PREFIXES = [
   "/school/admin/transcript",
   "/school/admin/teacher_report",
   "/school/admin/student_report",
-  "/school/admin/website",
-  "/school/admin/entrance-exam",
   "/school/admin/announcements",
   "/school/admin/student_result",
   "/school/admin/class-progress",

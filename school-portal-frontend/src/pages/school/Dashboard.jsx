@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import { getStoredFeatures } from "../../utils/authStorage";
 import { BRANDING_IMAGE_GUIDE, compressBrandingImage } from "../../utils/profileImage";
@@ -11,6 +11,7 @@ import resultsArt from "../../assets/dashboard/hero.svg";
 import classArt from "../../assets/dashboard/modules.svg";
 import brandingArt from "../../assets/dashboard/branding.svg";
 import SchoolSubscriptionStatus from "./SchoolSubscriptionStatus";
+import "../../components/FeatureShell.css";
 
 const formatCount = (value) => {
   const n = Number(value || 0);
@@ -98,6 +99,7 @@ function SettingsAccordion({ title, description, className = "", open, onToggle,
 }
 
 function SchoolDashboard({ settingsOnly = false }) {
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     school_name: "",
     school_location: "",
@@ -628,7 +630,7 @@ function SchoolDashboard({ settingsOnly = false }) {
             <h1>{stats.school_name || "School Settings"}</h1>
             <p className="sd-subtext">Manage school information, behaviour, grading, result availability, and academic session status in one place.</p>
             <div className="sd-actions school-settings__hero-actions">
-              <Link to="/school/dashboard" className="sd-link-button">← Back to Dashboard</Link>
+              <button type="button" className="feature-shell__back" onClick={() => navigate(-1)}>Back</button>
             </div>
           </div>
           <div className="sd-hero__visual">
