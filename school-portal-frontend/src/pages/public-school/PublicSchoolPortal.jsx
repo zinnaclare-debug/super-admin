@@ -266,8 +266,6 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
   const [verifyResult, setVerifyResult] = useState(null);
   const [busyAction, setBusyAction] = useState("");
   const [isPublicMenuOpen, setIsPublicMenuOpen] = useState(false);
-  const [isCompactOverviewScreen, setIsCompactOverviewScreen] = useState(() => (typeof window !== "undefined" ? window.innerWidth <= 640 : false));
-  const [expandedOverviewSections, setExpandedOverviewSections] = useState({});
   const [scrollRevealReady, setScrollRevealReady] = useState(false);
   const securityRef = useRef(null);
   const submittingRef = useRef(false);
@@ -364,25 +362,6 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
     };
   }, [isPublicMenuOpen]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const mediaQuery = window.matchMedia("(max-width: 640px)");
-    const syncCompactOverview = (event) => {
-      setIsCompactOverviewScreen(event.matches);
-      if (!event.matches) {
-        setExpandedOverviewSections({});
-      }
-    };
-
-    syncCompactOverview(mediaQuery);
-    if (typeof mediaQuery.addEventListener === "function") {
-      mediaQuery.addEventListener("change", syncCompactOverview);
-      return () => mediaQuery.removeEventListener("change", syncCompactOverview);
-    }
-
-    mediaQuery.addListener(syncCompactOverview);
-    return () => mediaQuery.removeListener(syncCompactOverview);
-  }, []);
   const school = siteData?.school || null;
   const website = school?.website_content || {};
   const entranceExam = school?.entrance_exam || {};
@@ -408,6 +387,8 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
     { key: "vision", title: "Vision", text: website.vision_text },
     { key: "mission", title: "Mission", text: website.mission_text },
   ]), [website.about_text, website.vision_text, website.mission_text]);
+  const dedicatedPageKey = ({ "about-us": "about", vision: "vision", mission: "mission" })[page];
+  const dedicatedSection = overviewSections.find((section) => section.key === dedicatedPageKey) || null;
 
   const themeStyle = useMemo(
     () => ({
@@ -424,13 +405,6 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
     }),
     [themeStyle, logoUrl]
   );
-
-  const toggleOverviewSection = (key) => {
-    setExpandedOverviewSections((current) => ({
-      ...current,
-      [key]: !current[key],
-    }));
-  };
 
   useEffect(() => {
     if (Array.isArray(entranceExam.available_classes) && entranceExam.available_classes.length > 0 && !applyForm.applying_for_class) {
@@ -572,6 +546,82 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
     };
   }, []);
 
+  const renderSiteFooter = () => (
+    <footer className="school-site-footer">
+      <section className="school-site-contact-row">
+        <ContactWidget icon={<PinIcon />} title="Visit the Campus" value={contactAddress || "Address coming soon"}>
+          {mapHref ? (
+            <a className="school-site-contact-link" href={mapHref} target="_blank" rel="noreferrer">
+              Open Map
+            </a>
+          ) : null}
+        </ContactWidget>
+
+        <ContactWidget icon={<MailIcon />} title="Send an Email" value={contactEmail || "No public email yet"}>
+          {contactEmail ? (
+            <a className="school-site-contact-link" href={`mailto:${contactEmail}`}>
+              Mail School
+            </a>
+          ) : null}
+        </ContactWidget>
+
+        <ContactWidget icon={<PhoneIcon />} title="Speak With the School" value={contactPhone || "No public phone yet"}>
+          <div className="school-site-contact-actions">
+            {phoneHref ? (
+              <a className="school-site-contact-link" href={`tel:${phoneHref}`}>
+                Call Now
+              </a>
+            ) : null}
+            {whatsappHref ? (
+              <a className="school-site-contact-link school-site-contact-link--alt" href={whatsappHref} target="_blank" rel="noreferrer">
+                WhatsApp
+              </a>
+            ) : null}
+          </div>
+        </ContactWidget>
+      </section>
+
+      {socialLinks.length ? (
+        <section className="school-site-social-section school-site-section">
+          <div className="school-site-content-head">
+            <div>
+              <h2>Social Media</h2>
+              <p>Follow the school on the official channels activated by the school admin.</p>
+            </div>
+          </div>
+
+          <div className="school-site-social-grid">
+            {socialLinks.map((item) => (
+              <a
+                key={item.key}
+                className={`school-site-social-card school-site-social-card--${item.key}`}
+                href={item.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span className="school-site-social-icon" aria-hidden="true">{item.icon}</span>
+                <div className="school-site-social-copy">
+                  <strong>{item.label}</strong>
+                  <span>{item.hint}</span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <div className="school-site-footer-credit">
+        <div className="school-site-footer-mark">
+          <span className="school-site-footer-c">{"\u00A9"}</span>
+          <span>{currentYear}</span>
+        </div>
+        <a className="school-site-footer-link" href="mailto:lytebridgeinfo@gmail.com">
+          DESIGNED BY LYTE BRIDGE
+        </a>
+      </div>
+    </footer>
+  );
+
   if (loading) {
     return <div className="school-site-shell"><p>Loading school website...</p></div>;
   }
@@ -592,9 +642,9 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
       type: "group",
       visible: true,
       items: [
-        { key: "about-us", label: "About Us", href: "/#about-us", anchor: "about-us", description: "Who we are" },
-        { key: "vision", label: "Vision", href: "/#vision", anchor: "vision", description: "What guides us" },
-        { key: "mission", label: "Mission", href: "/#mission", anchor: "mission", description: "What we do" },
+        { key: "about-us", label: "About Us", href: "/about-us", description: "Who we are" },
+        { key: "vision", label: "Vision", href: "/vision", description: "What guides us" },
+        { key: "mission", label: "Mission", href: "/mission", description: "What we do" },
         { key: "faq", label: "FAQ", href: "/faq", description: "Common questions" },
       ],
     },
@@ -889,30 +939,6 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             </div>
           </section>
 
-          <section className="school-site-section school-site-cards" data-scroll-reveal>
-            {overviewSections.map((section) => {
-              const isExpanded = !!expandedOverviewSections[section.key];
-              const shouldShowContent = !isCompactOverviewScreen || isExpanded;
-              return (
-                <article id={section.key === "about" ? "about-us" : section.key} key={section.key} className="school-site-overview-card">
-                  <div className="school-site-overview-head">
-                    <h3>{section.title}</h3>
-                    {isCompactOverviewScreen ? (
-                      <button
-                        type="button"
-                        className="school-site-overview-toggle"
-                        onClick={() => toggleOverviewSection(section.key)}
-                      >
-                        {isExpanded ? "Show less" : "See more"}
-                      </button>
-                    ) : null}
-                  </div>
-                  {shouldShowContent ? <p>{section.text}</p> : null}
-                </article>
-              );
-            })}
-          </section>
-
           {website.directorates?.length ? (
             <section id="directorates" className="school-site-section school-site-directorates-section" data-scroll-reveal>
               <div className="school-site-content-head"><div><span className="school-site-eyebrow">Structure</span><h2>Directorate &amp; Units</h2></div></div>
@@ -985,78 +1011,20 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
             ) : null}
           </section>
 
-          <footer className="school-site-footer">
-          <section className="school-site-contact-row">
-            <ContactWidget icon={<PinIcon />} title="Visit the Campus" value={contactAddress || "Address coming soon"}>
-              {mapHref ? (
-                <a className="school-site-contact-link" href={mapHref} target="_blank" rel="noreferrer">
-                  Open Map
-                </a>
-              ) : null}
-            </ContactWidget>
+          {renderSiteFooter()}
+        </main>
+      ) : null}
 
-            <ContactWidget icon={<MailIcon />} title="Send an Email" value={contactEmail || "No public email yet"}>
-              {contactEmail ? (
-                <a className="school-site-contact-link" href={`mailto:${contactEmail}`}>
-                  Mail School
-                </a>
-              ) : null}
-            </ContactWidget>
-
-            <ContactWidget icon={<PhoneIcon />} title="Speak With the School" value={contactPhone || "No public phone yet"}>
-              <div className="school-site-contact-actions">
-                {phoneHref ? (
-                  <a className="school-site-contact-link" href={`tel:${phoneHref}`}>
-                    Call Now
-                  </a>
-                ) : null}
-                {whatsappHref ? (
-                  <a className="school-site-contact-link school-site-contact-link--alt" href={whatsappHref} target="_blank" rel="noreferrer">
-                    WhatsApp
-                  </a>
-                ) : null}
-              </div>
-            </ContactWidget>
+      {dedicatedSection ? (
+        <main className="school-site-main school-site-form-page school-site-dedicated-page">
+          <section id={dedicatedSection.key === "about" ? "about-us" : dedicatedSection.key} className="school-site-section school-site-dedicated-section" data-scroll-reveal>
+            <span className="school-site-eyebrow">School profile</span>
+            <h1>{dedicatedSection.title}</h1>
+            <p className="school-site-dedicated-copy">
+              {dedicatedSection.text || `${dedicatedSection.title} information will be published by the school.`}
+            </p>
           </section>
-
-          {socialLinks.length ? (
-            <section className="school-site-social-section school-site-section">
-              <div className="school-site-content-head">
-                <div>
-                  <h2>Social Media</h2>
-                  <p>Follow the school on the official channels activated by the school admin.</p>
-                </div>
-              </div>
-
-              <div className="school-site-social-grid">
-                {socialLinks.map((item) => (
-                  <a
-                    key={item.key}
-                    className={`school-site-social-card school-site-social-card--${item.key}`}
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <span className="school-site-social-icon" aria-hidden="true">{item.icon}</span>
-                    <div className="school-site-social-copy">
-                      <strong>{item.label}</strong>
-                      <span>{item.hint}</span>
-                    </div>
-                  </a>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          <div className="school-site-footer-credit">
-            <div className="school-site-footer-mark">
-              <span className="school-site-footer-c">{"\u00A9"}</span>
-              <span>{currentYear}</span>
-            </div>
-            <a className="school-site-footer-link" href="mailto:lytebridgeinfo@gmail.com">
-              DESIGNED BY LYTE BRIDGE
-            </a>
-          </div>
-          </footer>
+          {renderSiteFooter()}
         </main>
       ) : null}
 
@@ -1071,6 +1039,7 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
               </div>
             ) : <p className="school-site-content-empty">No frequently asked questions have been published yet.</p>}
           </section>
+          {renderSiteFooter()}
         </main>
       ) : null}
 

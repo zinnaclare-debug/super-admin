@@ -148,6 +148,9 @@ function App() {
       <Route path="/apply-now" element={<PublicSchoolPortal page="apply" />} />
       <Route path="/entrance-exam" element={<PublicSchoolPortal page="exam" />} />
       <Route path="/verify-score" element={<PublicSchoolPortal page="verify" />} />
+      <Route path="/about-us" element={<PublicSchoolPortal page="about-us" />} />
+      <Route path="/vision" element={<PublicSchoolPortal page="vision" />} />
+      <Route path="/mission" element={<PublicSchoolPortal page="mission" />} />
       <Route path="/faq" element={<PublicSchoolPortal page="faq" />} />
       <Route path="/login" element={<Login />} />
 
