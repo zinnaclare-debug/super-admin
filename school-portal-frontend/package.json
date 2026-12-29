@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build . --configLoader runner",
     "build:mobile": "vite build --mode mobile",
     "android:sync": "npm run build:mobile && npx cap sync android",
     "android:open": "npx cap open android",

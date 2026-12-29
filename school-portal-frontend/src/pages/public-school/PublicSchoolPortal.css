@@ -174,9 +174,7 @@
 }
 
 .school-site-main--home .school-site-motto-box {
-  border-color: rgba(153, 246, 228, 0.28);
-  background: rgba(15, 23, 42, 0.2);
-  color: #99f6e4;
+  background: #ffffff;
 }
 
 .school-site-main--home .school-site-section {
@@ -198,16 +196,7 @@
   grid-template-columns: 1fr;
   gap: 24px;
   align-items: stretch;
-  margin-top: 24px;
-  padding: clamp(30px, 5vw, 54px) clamp(24px, 6vw, 72px) 34px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 28px 28px 0 0;
-  color: #f8fafc;
-  background:
-    radial-gradient(circle at 82% 15%, rgba(45, 212, 191, 0.32), transparent 32%),
-    linear-gradient(120deg, #082f49 0%, var(--school-primary) 56%, #0f766e 100%);
-  box-shadow: 0 24px 48px rgba(8, 47, 73, 0.18);
-  overflow: hidden;
+  padding: 30px 0 24px;
 }
 
 .school-site-hero h1,
@@ -216,25 +205,11 @@
   margin: 0 0 12px;
 }
 
-.school-site-hero h1 {
-  max-width: 780px;
-  color: #ffffff;
-  font-size: clamp(2rem, 5vw, 4rem);
-  line-height: 1.04;
-  letter-spacing: -0.045em;
-}
-
 .school-site-hero p,
 .school-site-section p,
 .school-site-contact-card p {
   line-height: 1.6;
   color: #334155;
-}
-
-.school-site-hero p {
-  max-width: 720px;
-  color: rgba(241, 245, 249, 0.86);
-  font-size: clamp(1rem, 1.7vw, 1.2rem);
 }
 
 .school-site-hero-actions,
@@ -255,9 +230,9 @@
   margin: 0 0 16px;
   padding: 10px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(153, 246, 228, 0.28);
-  background: rgba(15, 23, 42, 0.2);
-  color: #99f6e4;
+  border: 1px solid rgba(15, 118, 110, 0.18);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--school-accent);
   font-weight: 700;
 }
 
@@ -274,17 +249,6 @@
   color: #fff;
   display: inline-flex;
   justify-content: center;
-}
-
-.school-site-hero-actions a {
-  background: #f8fafc;
-  color: #082f49;
-  box-shadow: 0 12px 24px rgba(2, 6, 23, 0.16);
-}
-
-.school-site-hero-actions a:hover {
-  background: #ccfbf1;
-  color: #134e4a;
 }
 
 .school-site-section,
@@ -657,13 +621,11 @@
 .school-site-hero-media {
   width: 100%;
   min-height: 360px;
-  margin-top: 0;
+  margin-top: 24px;
   overflow: hidden;
-  border-radius: 0 0 28px 28px;
-  border: 1px solid rgba(8, 47, 73, 0.18);
-  border-top: 0;
+  border-radius: 28px;
   background: #0f172a;
-  box-shadow: 0 26px 55px rgba(8, 47, 73, 0.18);
+  box-shadow: 0 26px 55px rgba(15, 23, 42, 0.16);
 }
 
 .school-site-hero-media img,
@@ -764,31 +726,6 @@
 .school-site-faq-section,
 .school-site-directorates-section {
   margin-top: 24px;
-}
-
-.school-site-form-page {
-  padding-top: 24px;
-  background:
-    radial-gradient(circle at 12% 8%, rgba(45, 212, 191, 0.14), transparent 30%),
-    radial-gradient(circle at 90% 20%, rgba(251, 191, 36, 0.13), transparent 28%);
-}
-
-.school-site-form-page > .school-site-section {
-  background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 48%, #eff6ff 100%);
-  border-color: rgba(14, 116, 144, 0.18);
-  box-shadow: 0 24px 54px rgba(8, 47, 73, 0.1);
-}
-
-.school-site-form-page > .school-site-section h1 {
-  color: #082f49;
-  font-size: clamp(2rem, 4vw, 3.2rem);
-}
-
-.school-site-form-page .school-site-form {
-  padding: 20px;
-  border: 1px solid rgba(14, 116, 144, 0.14);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.72);
 }
 
 .school-site-faq-grid,
@@ -1276,8 +1213,7 @@
   .school-site-main--home .school-site-contact-widget,
   .school-site-main--home .school-site-social-card,
   .school-site-main--home .school-site-motto-box {
-    background: rgba(15, 23, 42, 0.2);
-    color: #99f6e4;
+    background: #ffffff;
   }
 
   .school-site-social-grid {
@@ -1875,3 +1811,172 @@
 
 
 
+/* Shared section treatment: give every public-site panel a coloured surface,
+   a soft reflective edge, and a clear accent rule without changing content. */
+.school-site-shell {
+  background:
+    radial-gradient(circle at 8% 12%, rgba(45, 212, 191, 0.14), transparent 28%),
+    radial-gradient(circle at 92% 34%, rgba(251, 191, 36, 0.13), transparent 25%),
+    linear-gradient(145deg, #f1f5f9 0%, #ecfeff 48%, #fefce8 100%);
+}
+
+.school-site-nav,
+.school-site-hero,
+.school-site-hero-media,
+.school-site-section,
+.school-site-footer,
+.school-site-content-card,
+.school-site-contact-widget,
+.school-site-social-card,
+.school-site-leader-card,
+.school-site-resource-card,
+.school-site-faq-grid details,
+.school-site-directorates-grid article,
+.school-site-form,
+.school-site-exam-shell,
+.school-site-result-card,
+.school-site-question-block {
+  position: relative;
+  isolation: isolate;
+}
+
+.school-site-nav,
+.school-site-section,
+.school-site-footer,
+.school-site-content-card,
+.school-site-contact-widget,
+.school-site-social-card,
+.school-site-leader-card,
+.school-site-resource-card,
+.school-site-faq-grid details,
+.school-site-directorates-grid article,
+.school-site-form,
+.school-site-exam-shell,
+.school-site-result-card,
+.school-site-question-block {
+  border-color: rgba(14, 116, 144, 0.22);
+  background:
+    linear-gradient(135deg, rgba(240, 253, 250, 0.96), rgba(239, 246, 255, 0.94) 52%, rgba(255, 247, 237, 0.96)),
+    linear-gradient(120deg, rgba(14, 116, 144, 0.08), rgba(251, 191, 36, 0.08));
+  box-shadow:
+    0 22px 44px rgba(8, 47, 73, 0.1),
+    0 0 0 1px rgba(255, 255, 255, 0.5) inset,
+    0 0 28px rgba(45, 212, 191, 0.08);
+}
+
+.school-site-nav::before,
+.school-site-hero::before,
+.school-site-hero-media::before,
+.school-site-section::before,
+.school-site-footer::before,
+.school-site-content-card::before,
+.school-site-contact-widget::before,
+.school-site-social-card::before,
+.school-site-leader-card::before,
+.school-site-resource-card::before,
+.school-site-faq-grid details::before,
+.school-site-directorates-grid article::before,
+.school-site-form::before,
+.school-site-exam-shell::before,
+.school-site-result-card::before,
+.school-site-question-block::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 22px;
+  right: 22px;
+  height: 6px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, var(--school-primary), var(--school-accent) 48%, #f59e0b);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--school-accent) 34%, transparent);
+  opacity: 0.95;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.school-site-nav::after,
+.school-site-hero::after,
+.school-site-hero-media::after,
+.school-site-section::after,
+.school-site-footer::after,
+.school-site-content-card::after,
+.school-site-contact-widget::after,
+.school-site-social-card::after,
+.school-site-leader-card::after,
+.school-site-resource-card::after,
+.school-site-faq-grid details::after,
+.school-site-directorates-grid article::after,
+.school-site-form::after,
+.school-site-exam-shell::after,
+.school-site-result-card::after,
+.school-site-question-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.32), transparent 28%, transparent 72%, rgba(45, 212, 191, 0.1));
+  opacity: 0.8;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.school-site-hero,
+.school-site-hero-media {
+  border-color: rgba(45, 212, 191, 0.28);
+}
+
+.school-site-hero-media {
+  background: linear-gradient(135deg, #082f49, var(--school-primary) 58%, #0f766e);
+}
+
+.school-site-resource-card img,
+.school-site-content-gallery img,
+.school-site-leader-photo {
+  background: linear-gradient(135deg, #e0f2fe, #ecfdf5 52%, #fef3c7);
+}
+
+.school-site-main--home .school-site-section,
+.school-site-main--home .school-site-content-card,
+.school-site-main--home .school-site-contact-widget,
+.school-site-main--home .school-site-social-card,
+.school-site-main--home .school-site-resource-card,
+.school-site-main--home .school-site-leader-card,
+.school-site-main--home .school-site-overview-card {
+  background:
+    linear-gradient(135deg, rgba(240, 253, 250, 0.96), rgba(239, 246, 255, 0.94) 52%, rgba(255, 247, 237, 0.96)),
+    linear-gradient(120deg, rgba(14, 116, 144, 0.08), rgba(251, 191, 36, 0.08));
+}
+
+.school-site-main--home .school-site-resource-card--apply {
+  background: linear-gradient(135deg, #ecfdf5 0%, #dff7ef 52%, #fef3c7 100%);
+}
+
+.school-site-main--home .school-site-resource-card--cbt {
+  background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 52%, #ecfeff 100%);
+}
+
+.school-site-main--home .school-site-resource-card--faq {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 52%, #fce7f3 100%);
+}
+
+@media (max-width: 640px) {
+  .school-site-nav::before,
+  .school-site-hero::before,
+  .school-site-hero-media::before,
+  .school-site-section::before,
+  .school-site-footer::before,
+  .school-site-content-card::before,
+  .school-site-contact-widget::before,
+  .school-site-social-card::before,
+  .school-site-leader-card::before,
+  .school-site-resource-card::before,
+  .school-site-faq-grid details::before,
+  .school-site-directorates-grid article::before,
+  .school-site-form::before,
+  .school-site-exam-shell::before,
+  .school-site-result-card::before,
+  .school-site-question-block::before {
+    left: 14px;
+    right: 14px;
+  }
+}
