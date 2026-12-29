@@ -365,6 +365,9 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
   const school = siteData?.school || null;
   const website = school?.website_content || {};
   const entranceExam = school?.entrance_exam || {};
+  const canShowApply = Boolean(website.show_apply_now && entranceExam.application_open);
+  const canShowEntranceExam = Boolean(website.show_entrance_exam && entranceExam.enabled);
+  const canShowScoreVerification = Boolean(website.show_verify_score && entranceExam.verification_open);
   const selectedClassOption = useMemo(() => {
     const options = Array.isArray(entranceExam.available_classes) ? entranceExam.available_classes : [];
     return options.find((item) => item.class_name === applyForm.applying_for_class) || null;
@@ -634,6 +637,14 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
     return <Navigate to="/" replace />;
   }
 
+  if (
+    (page === "apply" && !canShowApply) ||
+    (page === "exam" && !canShowEntranceExam) ||
+    (page === "verify" && !canShowScoreVerification)
+  ) {
+    return <Navigate to="/" replace />;
+  }
+
   const navItems = [
     { key: "home", label: "Home", href: "/", visible: true },
     {
@@ -652,11 +663,11 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
       key: "application",
       label: "Application",
       type: "group",
-      visible: Boolean(website.show_apply_now || website.show_entrance_exam || website.show_verify_score),
+      visible: Boolean(canShowApply || canShowEntranceExam || canShowScoreVerification),
       items: [
-        ...(website.show_apply_now ? [{ key: "apply", label: "Apply Now", href: "/apply-now", description: "Start an application" }] : []),
-        ...(website.show_entrance_exam ? [{ key: "exam", label: "Entrance Exam", href: "/entrance-exam", description: "Take the school exam" }] : []),
-        ...(website.show_verify_score ? [{ key: "verify", label: "Verify Score", href: "/verify-score", description: "Check an exam result" }] : []),
+        ...(canShowApply ? [{ key: "apply", label: "Apply Now", href: "/apply-now", description: "Start an application" }] : []),
+        ...(canShowEntranceExam ? [{ key: "exam", label: "Entrance Exam", href: "/entrance-exam", description: "Take the school exam" }] : []),
+        ...(canShowScoreVerification ? [{ key: "verify", label: "Verify Score", href: "/verify-score", description: "Check an exam result" }] : []),
       ],
     },
     { key: "directorates", label: "Directorate & Units", href: "/#directorates", anchor: "directorates", visible: Boolean(website.directorates?.length) },
@@ -861,8 +872,8 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
               {website.motto ? <div className="school-site-motto-box">{website.motto}</div> : null}
               {website.hero_subtitle ? <p>{website.hero_subtitle}</p> : null}
               <div className="school-site-hero-actions">
-                {website.show_apply_now ? <Link to="/apply-now">Apply Now</Link> : null}
-                {website.show_entrance_exam ? <Link to="/entrance-exam">Entrance Exam</Link> : null}
+                {canShowApply ? <Link to="/apply-now">Apply Now</Link> : null}
+                {canShowEntranceExam ? <Link to="/entrance-exam">Entrance Exam</Link> : null}
               </div>
             </div>
           </section>
@@ -924,14 +935,18 @@ export default function PublicSchoolPortal({ page = "home", initialSiteData = nu
               </div>
             </div>
             <div className="school-site-resources-grid">
-              <Link to="/apply-now" className="school-site-resource-card school-site-resource-card--apply">
-                <img src={applicationArt} alt="Apply for admission" />
-                <div><span>Admissions</span><h3>Apply</h3><p>Begin an application for entrance admission.</p></div>
-              </Link>
-              <Link to="/entrance-exam" className="school-site-resource-card school-site-resource-card--cbt">
-                <img src={cbtArt} alt="Entrance exam CBT" />
-                <div><span>Assessment</span><h3>Entrance Exam CBT</h3><p>Continue to the school’s computer-based entrance exam.</p></div>
-              </Link>
+              {canShowApply ? (
+                <Link to="/apply-now" className="school-site-resource-card school-site-resource-card--apply">
+                  <img src={applicationArt} alt="Apply for admission" />
+                  <div><span>Admissions</span><h3>Apply</h3><p>Begin an application for entrance admission.</p></div>
+                </Link>
+              ) : null}
+              {canShowEntranceExam ? (
+                <Link to="/entrance-exam" className="school-site-resource-card school-site-resource-card--cbt">
+                  <img src={cbtArt} alt="Entrance exam CBT" />
+                  <div><span>Assessment</span><h3>Entrance Exam CBT</h3><p>Continue to the school’s computer-based entrance exam.</p></div>
+                </Link>
+              ) : null}
               <Link to="/faq" className="school-site-resource-card school-site-resource-card--faq">
                 <img src={faqArt} alt="Frequently asked questions" />
                 <div><span>Support</span><h3>FAQs</h3><p>Find answers to common school questions.</p></div>

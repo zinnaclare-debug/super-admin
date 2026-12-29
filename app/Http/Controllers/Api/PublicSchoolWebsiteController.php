@@ -133,7 +133,7 @@ class PublicSchoolWebsiteController extends Controller
         $websiteContent = SchoolPublicWebsiteData::normalizeWebsiteContent($school->website_content, $school);
         $entranceExamConfig = SchoolPublicWebsiteData::normalizeEntranceExamConfig($school->entrance_exam_config, $availableClasses);
 
-        if (! $websiteContent['show_apply_now'] || ! $entranceExamConfig['application_open']) {
+        if (! $websiteContent['show_apply_now'] || ! $entranceExamConfig['enabled'] || ! $entranceExamConfig['application_open']) {
             return response()->json(['message' => 'Applications are currently closed for this school.'], 403);
         }
 
