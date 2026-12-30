@@ -636,12 +636,18 @@ class QuestionBankController extends Controller
 
     if (!$session) return response()->json(['data' => []]);
 
-    $currentTerm = Term::where('school_id', $schoolId)
-      ->where('academic_session_id', $session->id)
+    $currentTermQuery = Term::where('school_id', $schoolId)
+      ->where('academic_session_id', $session->id);
+
+    $currentTerm = (clone $currentTermQuery)
       ->where('is_current', true)
       ->first();
 
-    if (!$currentTerm) return response()->json(['data' => []]);
+    // Older school data may not have a current-term flag; use the first
+    // configured term instead of making the Question Bank appear empty.
+    $currentTerm ??= $currentTermQuery->orderBy('id')->first();
+
+    if (!$currentTerm) return response()->json(['data' => [], 'current_term' => null]);
 
     $query = TermSubject::query()
       ->where('term_subjects.school_id', $schoolId)
@@ -670,7 +676,17 @@ class QuestionBankController extends Controller
         'terms.name as term_name',
       ]);
 
-    return response()->json(['data' => $rows]);
+    return response()->json([
+      'data' => $rows,
+      'current_term' => [
+        'id' => (int) $currentTerm->id,
+        'name' => (string) $currentTerm->name,
+      ],
+      'session' => [
+        'id' => (int) $session->id,
+        'session_name' => (string) $session->session_name,
+      ],
+    ]);
   }
 
   // GET /api/staff/question-bank?subject_id=&term_subject_id=

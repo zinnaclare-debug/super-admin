@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../services/api";
+import "../../components/FeatureShell.css";
 import portfolioUpdateArt from "../../assets/website-admin/portfolio-update.svg";
 import heatmapArt from "../../assets/website-admin/heatmap.svg";
 import landingPageArt from "../../assets/website-admin/landing-page.svg";
@@ -388,6 +389,9 @@ export default function WebsiteAdmin() {
             <span>Content publishing</span>
           </div>
           <div className="website-admin-hero-actions">
+            <button type="button" className="academic-inner__back-btn" onClick={() => navigate(-1)}>
+              Back
+            </button>
             <button type="button" onClick={saveWebsite} disabled={saving}>
               {saving ? "Saving..." : "Save Website"}
             </button>

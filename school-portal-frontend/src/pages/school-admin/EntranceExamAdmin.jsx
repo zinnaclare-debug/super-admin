@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
+import "../../components/FeatureShell.css";
 import socialFriendsArt from "../../assets/entrance-exam/social-friends.svg";
 import coWorkingArt from "../../assets/entrance-exam/co-working.svg";
 import readingNotesArt from "../../assets/entrance-exam/reading-notes.svg";
@@ -337,6 +338,9 @@ export default function EntranceExamAdmin() {
             <span>{enabledClasses} enabled exam{enabledClasses === 1 ? "" : "s"}</span>
             <span>{totalQuestions} total entrance question{totalQuestions === 1 ? "" : "s"}</span>
           </div>
+          <button type="button" className="academic-inner__back-btn" onClick={() => navigate(-1)}>
+            Back
+          </button>
         </div>
 
         <div className="payx-hero-art" aria-hidden="true">

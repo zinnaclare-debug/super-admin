@@ -22,7 +22,7 @@ export default function FeatureShell({
             </div>
           ) : null}
           {showBack ? (
-            <button className="feature-shell__back" onClick={() => navigate(-1)}>
+            <button className="academic-inner__back-btn" onClick={() => navigate(-1)}>
               Back
             </button>
           ) : null}

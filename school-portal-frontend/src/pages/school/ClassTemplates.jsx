@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
+import "../../components/FeatureShell.css";
 import "./ClassTemplates.css";
 
 const pretty = (value) =>
@@ -119,7 +120,7 @@ export default function ClassTemplates() {
   return (
     <div className="class-template-page">
       <div className="class-template-top">
-        <button type="button" className="class-template-back" onClick={() => navigate(-1)}>
+        <button type="button" className="academic-inner__back-btn" onClick={() => navigate(-1)}>
           Back
         </button>
         <div>

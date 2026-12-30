@@ -149,7 +149,7 @@ export default function SubjectStudents() {
           </p>
         </div>
         <div className="academic-inner__actions">
-          <button className="payx-btn payx-btn--soft" onClick={() => navigate(-1)}>Back</button>
+          <button className="academic-inner__back-btn" onClick={() => navigate(-1)}>Back</button>
           <button className="payx-btn" onClick={load} disabled={loading}>
             {loading ? "Refreshing..." : "Refresh"}
           </button>

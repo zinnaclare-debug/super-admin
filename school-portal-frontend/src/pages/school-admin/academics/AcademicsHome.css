@@ -196,8 +196,18 @@
 
 .academic-session-details__department-list {
   display: flex;
+  align-items: flex-start;
+  flex-direction: column;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.academic-session-details__department-heading {
+  color: #0f766e;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .academic-session-details__department,

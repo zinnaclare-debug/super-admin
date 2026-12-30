@@ -139,17 +139,18 @@ export default function AcademicSessionDetails() {
                     >
                       <span className="academic-session-details__class-name">{cls.name}</span>
                       <span className="academic-session-details__class-action">Open class</span>
-                      {(cls.departments || []).length ? (
+                      {Array.isArray(cls.departments) && cls.departments.length ? (
                         <span className="academic-session-details__department-list">
+                          <span className="academic-session-details__department-heading">Departments</span>
                           {cls.departments.map((department) => (
                             <span className="academic-session-details__department" key={department.id}>
-                              {department.name}
+                              <strong>{department.name}</strong>
                               {department.class_teacher_name ? ` · ${department.class_teacher_name}` : ""}
                             </span>
                           ))}
                         </span>
                       ) : (
-                        <span className="academic-session-details__department-empty">No departments</span>
+                        <span className="academic-session-details__department-empty">No departments configured</span>
                       )}
                     </button>
                   ))}

@@ -40,7 +40,8 @@
   font-size: 13px;
 }
 
-.feature-shell__back {
+.feature-shell__back,
+.academic-inner__back-btn {
   background: linear-gradient(130deg, #22d3ee, #fcd34d 95%);
   color: #082f49;
   border: 1px solid rgba(255, 255, 255, 0.72);
@@ -53,7 +54,8 @@
   transition: transform 160ms ease, filter 160ms ease;
 }
 
-.feature-shell__back:hover {
+.feature-shell__back:hover,
+.academic-inner__back-btn:hover {
   filter: brightness(1.03);
   transform: translateY(-1px);
 }
@@ -89,7 +91,8 @@
     font-size: 12px;
   }
 
-  .feature-shell__back {
+  .feature-shell__back,
+  .academic-inner__back-btn {
     padding: 7px 10px;
     font-size: 12px;
   }

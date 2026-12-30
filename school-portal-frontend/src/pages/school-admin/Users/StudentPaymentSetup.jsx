@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../../../services/api";
+import "../../../components/FeatureShell.css";
 import peopleArt from "../../../assets/users/people.svg";
 import usersPerMinuteArt from "../../../assets/users/users-per-minute.svg";
 import profileCardArt from "../../../assets/profile/profile-card.svg";
@@ -142,7 +143,7 @@ export default function StudentPaymentSetup() {
               <h3>Student Details</h3>
               <p>Review the student and current billing context before saving a custom plan.</p>
             </div>
-            <button className="payx-btn payx-btn--soft" type="button" onClick={() => navigate(-1)}>
+            <button className="academic-inner__back-btn" type="button" onClick={() => navigate(-1)}>
               Back
             </button>
           </div>

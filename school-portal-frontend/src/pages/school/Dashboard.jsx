@@ -630,7 +630,7 @@ function SchoolDashboard({ settingsOnly = false }) {
             <h1>{stats.school_name || "School Settings"}</h1>
             <p className="sd-subtext">Manage school information, behaviour, grading, result availability, and academic session status in one place.</p>
             <div className="sd-actions school-settings__hero-actions">
-              <button type="button" className="feature-shell__back" onClick={() => navigate(-1)}>Back</button>
+              <button type="button" className="academic-inner__back-btn" onClick={() => navigate(-1)}>Back</button>
             </div>
           </div>
           <div className="sd-hero__visual">

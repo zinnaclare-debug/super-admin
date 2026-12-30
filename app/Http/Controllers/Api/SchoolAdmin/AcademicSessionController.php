@@ -804,7 +804,12 @@ class AcademicSessionController extends Controller
     private function onlyTemplateActive($query, string $table)
     {
         if (Schema::hasColumn($table, 'is_template_active')) {
-            $query->where($table . '.is_template_active', true);
+            $query->where(function ($activeQuery) use ($table) {
+                $activeQuery
+                    ->where($table . '.is_template_active', true)
+                    // Rows created before the template-active flag was introduced are active legacy rows.
+                    ->orWhereNull($table . '.is_template_active');
+            });
         }
 
         return $query;

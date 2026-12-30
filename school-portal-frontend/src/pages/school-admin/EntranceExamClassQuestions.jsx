@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../../services/api";
+import "../../components/FeatureShell.css";
 import "../shared/PaymentsShowcase.css";
 import "./EntranceExamClassQuestions.css";
 
@@ -227,7 +228,7 @@ export default function EntranceExamClassQuestions() {
           <h2 className="exq-title">{decodedClassName}</h2>
           <p className="exq-subtitle">Pick from each subject question bank, bulk export to the entrance exam, or add manual questions directly for this class.</p>
         </div>
-        <button type="button" className="payx-btn payx-btn--soft" onClick={() => navigate('/school/admin/entrance-exam')}>
+        <button type="button" className="academic-inner__back-btn" onClick={() => navigate('/school/admin/entrance-exam')}>
           Back
         </button>
       </section>

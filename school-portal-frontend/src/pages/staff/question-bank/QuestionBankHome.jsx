@@ -22,6 +22,7 @@ const PAGE_SIZE = 30;
 
 export default function QuestionBankHome() {
   const [subjectsRaw, setSubjectsRaw] = useState([]);
+  const [currentTerm, setCurrentTerm] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,9 +65,15 @@ export default function QuestionBankHome() {
     ]);
 
     if (subjectsRes.status === "fulfilled") {
-      setSubjectsRaw(subjectsRes.value?.data?.data || []);
+      const payload = subjectsRes.value?.data || {};
+      const nextCurrentTerm = payload.current_term || null;
+      setSubjectsRaw(payload.data || []);
+      setCurrentTerm(nextCurrentTerm);
+      setTermId(nextCurrentTerm?.id ? String(nextCurrentTerm.id) : "");
     } else {
       setSubjectsRaw([]);
+      setCurrentTerm(null);
+      setTermId("");
       console.warn("Question bank subjects failed:", subjectsRes.reason?.response?.data || subjectsRes.reason?.message);
     }
 
@@ -358,12 +365,15 @@ export default function QuestionBankHome() {
                 }}
                 disabled={loading}
               >
-                <option value="">Current term</option>
+                <option value="">{currentTerm?.name || "Current term"}</option>
                 {terms.map((t) => (
                   <option key={t.term_id} value={t.term_id}>
                     {t.term_name}
                   </option>
                 ))}
+                {!terms.length && currentTerm ? (
+                  <option value={currentTerm.id}>{currentTerm.name}</option>
+                ) : null}
               </select>
             </div>
             <div className="qbx-selected">
