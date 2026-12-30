@@ -1956,7 +1956,11 @@ class PromotionController extends Controller
     private function onlyTemplateActive($query, string $table)
     {
         if (Schema::hasColumn($table, 'is_template_active')) {
-            $query->where($table . '.is_template_active', true);
+            $query->where(function ($activeQuery) use ($table) {
+                $activeQuery
+                    ->where($table . '.is_template_active', true)
+                    ->orWhereNull($table . '.is_template_active');
+            });
         }
 
         return $query;

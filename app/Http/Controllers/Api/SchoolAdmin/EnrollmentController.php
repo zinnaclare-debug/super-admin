@@ -397,21 +397,23 @@ class EnrollmentController extends Controller
             ->values()
             ->all();
 
-        if (empty($allowedNames)) {
-            return collect();
-        }
-
-        return ClassDepartment::query()
+        $departments = ClassDepartment::query()
             ->where('school_id', $schoolId)
             ->where('class_id', $class->id)
             ->orderBy('name')
             ->get(['id', 'name'])
-            ->filter(fn ($department) => in_array(
-                strtolower(trim((string) $department->name)),
-                $allowedNames,
-                true
-            ))
             ->values();
+
+        // Keep departments created before template scoping was introduced visible.
+        if (empty($allowedNames)) {
+            return $departments;
+        }
+
+        return $departments->filter(fn ($department) => in_array(
+            strtolower(trim((string) $department->name)),
+            $allowedNames,
+            true
+        ))->values();
     }
 
     private function syncClassDepartmentsFromTemplates(int $schoolId, SchoolClass $class): array

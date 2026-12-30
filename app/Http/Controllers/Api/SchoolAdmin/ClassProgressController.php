@@ -177,7 +177,11 @@ class ClassProgressController extends Controller
                 ->orderBy('class_departments.name');
 
             if (Schema::hasColumn('class_departments', 'is_template_active')) {
-                $departmentQuery->where('class_departments.is_template_active', true);
+                $departmentQuery->where(function ($activeQuery) {
+                    $activeQuery
+                        ->where('class_departments.is_template_active', true)
+                        ->orWhereNull('class_departments.is_template_active');
+                });
             }
 
             $departmentsByClass = $departmentQuery->get([

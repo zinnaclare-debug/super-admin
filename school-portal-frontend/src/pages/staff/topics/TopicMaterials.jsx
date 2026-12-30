@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import api from "../../../services/api";
 import StaffFeatureLayout from "../../../components/StaffFeatureLayout";
+import "../../shared/TopicsShowcase.css";
+import "./TopicMaterials.css";
 
 export default function TopicMaterials() {
   const { termSubjectId } = useParams();
@@ -77,63 +79,86 @@ export default function TopicMaterials() {
       title="Subject Materials"
       subtitle={meta ? `${meta.subject_name} - ${meta.class_name} (${meta.term_name})` : ""}
     >
-      <div style={{ marginTop: 14, border: "1px solid #ddd", padding: 12, borderRadius: 10 }}>
-        <h3 style={{ marginTop: 0 }}>Upload</h3>
+      <div className="tpm-page">
+        <section className="tpm-hero">
+          <div>
+            <span className="tps-pill">Topic materials</span>
+            <h2>{meta?.subject_name || "Subject materials"}</h2>
+            <p>{meta ? `${meta.class_name || "Class"} · ${meta.term_name || "Current term"}` : "Manage files for this subject."}</p>
+          </div>
+          <div className="tpm-hero-mark" aria-hidden="true">TOPICS</div>
+        </section>
 
-        <form onSubmit={upload} style={{ display: "grid", gap: 10, maxWidth: 520 }}>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" />
+        <section className="tpm-upload-card">
+          <div className="tpm-section-heading">
+            <div>
+              <span className="tpm-kicker">Resource library</span>
+              <h3>Upload a topic resource</h3>
+            </div>
+            <span className="tpm-file-note">PDF, DOC, or DOCX</span>
+          </div>
 
-          <input
-            type="file"
-            accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-          />
+          <form onSubmit={upload} className="tpm-upload-form">
+            <input className="tpm-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" />
+            <label className="tpm-file-input">
+              <span>{file?.name || "Choose a document"}</span>
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+              />
+            </label>
+            <button className="tpm-upload-button" type="submit" disabled={uploading}>
+              {uploading ? "Uploading..." : "Upload resource"}
+            </button>
+          </form>
+        </section>
 
-          <button type="submit" disabled={uploading}>
-            {uploading ? "Uploading..." : "Upload"}
-          </button>
-        </form>
-      </div>
-
-      <div style={{ marginTop: 16 }}>
-        {loading ? (
-          <p>Loading materials...</p>
-        ) : (
-          <div className="table-scroll"><table border="1" cellPadding="10" style={{ minWidth: 600 }}>
-            <thead>
-              <tr>
-                <th style={{ width: 70 }}>S/N</th>
-                <th>Title</th>
-                <th>File</th>
-                <th style={{ width: 140 }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {materials.map((m, idx) => (
-                <tr key={m.id}>
-                  <td>{idx + 1}</td>
-                  <td>{m.title || m.original_name || "-"}</td>
-                  <td>{m.original_name || m.file_path}</td>
-                  <td>
-                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                      <a href={m.file_url} target="_blank" rel="noreferrer">
-                        View / Download
-                      </a>
-                      <button type="button" onClick={() => deleteMaterial(m.id)} disabled={deletingId === m.id}>
-                        {deletingId === m.id ? "Deleting..." : "Delete"}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {materials.length === 0 && (
+        <section className="tpm-library-card">
+          <div className="tpm-section-heading">
+            <div>
+              <span className="tpm-kicker">Published resources</span>
+              <h3>Topic files</h3>
+            </div>
+            <span className="tpm-count">{materials.length} file{materials.length === 1 ? "" : "s"}</span>
+          </div>
+          {loading ? (
+            <p className="tpm-state">Loading materials...</p>
+          ) : (
+            <div className="tpm-table-scroll"><table className="tpm-table">
+              <thead>
                 <tr>
-                  <td colSpan="4">No materials uploaded yet.</td>
+                  <th style={{ width: 70 }}>S/N</th>
+                  <th>Title</th>
+                  <th>File</th>
+                  <th style={{ width: 140 }}>Action</th>
                 </tr>
-              )}
-            </tbody>
-          </table></div>
-        )}
+              </thead>
+              <tbody>
+                {materials.map((m, idx) => (
+                  <tr key={m.id}>
+                    <td>{idx + 1}</td>
+                    <td>{m.title || m.original_name || "-"}</td>
+                    <td>{m.original_name || m.file_path}</td>
+                    <td>
+                      <div className="tpm-actions">
+                        <a href={m.file_url} target="_blank" rel="noreferrer">View / Download</a>
+                        <button className="tpm-delete-button" type="button" onClick={() => deleteMaterial(m.id)} disabled={deletingId === m.id}>
+                          {deletingId === m.id ? "Deleting..." : "Delete"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {materials.length === 0 && (
+                  <tr>
+                    <td className="tpm-empty" colSpan="4">No materials uploaded yet.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table></div>
+          )}
+        </section>
       </div>
     </StaffFeatureLayout>
   );

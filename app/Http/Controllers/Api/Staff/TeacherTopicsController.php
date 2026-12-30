@@ -18,10 +18,14 @@ class TeacherTopicsController extends Controller
         $session = AcademicSession::where('school_id', $schoolId)->where('status', 'current')->first();
         if (!$session) return null;
 
-        return Term::where('school_id', $schoolId)
-            ->where('academic_session_id', $session->id)
+        $termQuery = Term::where('school_id', $schoolId)
+            ->where('academic_session_id', $session->id);
+
+        $currentTerm = (clone $termQuery)
             ->where('is_current', true)
             ->first();
+
+        return $currentTerm ?: $termQuery->orderBy('id')->first();
     }
 
     // GET /api/staff/topics/subjects
@@ -32,7 +36,7 @@ class TeacherTopicsController extends Controller
         abort_unless($user->role === 'staff', 403);
 
         $currentTerm = $this->currentTerm($request);
-        if (!$currentTerm) return response()->json(['data' => []]);
+        if (!$currentTerm) return response()->json(['data' => [], 'current_term' => null]);
 
         $rows = TermSubject::query()
             ->where('term_subjects.school_id', $schoolId)
@@ -55,7 +59,13 @@ class TeacherTopicsController extends Controller
                 'terms.name as term_name',
             ]);
 
-        return response()->json(['data' => $rows]);
+        return response()->json([
+            'data' => $rows,
+            'current_term' => [
+                'id' => (int) $currentTerm->id,
+                'name' => (string) $currentTerm->name,
+            ],
+        ]);
     }
 
     // GET /api/staff/topics/subjects/{termSubject}/materials

@@ -9,6 +9,7 @@ import "../../shared/TopicsShowcase.css";
 export default function TopicsHome() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
+  const [currentTerm, setCurrentTerm] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
@@ -16,7 +17,9 @@ export default function TopicsHome() {
     try {
       const res = await api.get("/api/staff/topics/subjects");
       setItems(res.data.data || []);
+      setCurrentTerm(res.data.current_term || null);
     } catch (e) {
+      setCurrentTerm(null);
       alert(e?.response?.data?.message || "Failed to load assigned subjects");
     } finally {
       setLoading(false);
@@ -39,7 +42,7 @@ export default function TopicsHome() {
             </p>
             <div className="tps-meta">
               <span>{loading ? "Loading..." : `${items.length} assigned subject${items.length === 1 ? "" : "s"}`}</span>
-              <span>Topic resource management</span>
+              <span>{currentTerm?.name || "Current term"}</span>
             </div>
           </div>
 
