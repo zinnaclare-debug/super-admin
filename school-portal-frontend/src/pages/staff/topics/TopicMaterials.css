@@ -20,11 +20,36 @@
 }
 
 .tpm-hero {
-  min-height: 150px;
+  min-height: 190px;
   padding: 18px;
   border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: 18px;
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.58), rgba(13, 148, 136, 0.38));
+}
+
+.tpm-hero-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.tpm-back-btn {
+  margin-bottom: 18px;
+}
+
+.tpm-hero-art {
+  min-height: 170px;
+  min-width: 240px;
+}
+
+.tpm-hero-art .tps-art--main {
+  inset: 8px 52px 8px 0;
+}
+
+.tpm-hero-art .tps-art--alt {
+  width: 42%;
+  height: 46%;
+  right: 0;
+  top: 2px;
 }
 
 .tpm-hero h2,
@@ -42,22 +67,6 @@
 .tpm-hero p {
   margin-top: 8px;
   color: #ccfbf1;
-}
-
-.tpm-hero-mark {
-  display: grid;
-  width: 110px;
-  height: 110px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  border-radius: 28px;
-  color: #082f49;
-  background: linear-gradient(140deg, #67e8f9, #fde68a);
-  font-size: 0.75rem;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  transform: rotate(5deg);
-  box-shadow: 0 16px 28px rgba(8, 47, 73, 0.22);
 }
 
 .tpm-upload-card,
@@ -225,11 +234,10 @@
     flex-direction: column;
   }
 
-  .tpm-hero-mark {
-    width: 82px;
-    height: 54px;
-    border-radius: 16px;
-    transform: none;
+  .tpm-hero-art {
+    width: 100%;
+    min-width: 0;
+    min-height: 180px;
   }
 
   .tpm-upload-form {

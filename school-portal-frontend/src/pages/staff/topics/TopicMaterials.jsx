@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../../../services/api";
 import StaffFeatureLayout from "../../../components/StaffFeatureLayout";
+import onlineTestArt from "../../../assets/topics/online-test.svg";
+import bloggingArt from "../../../assets/topics/blogging.svg";
 import "../../shared/TopicsShowcase.css";
 import "./TopicMaterials.css";
 
 export default function TopicMaterials() {
+  const navigate = useNavigate();
   const { termSubjectId } = useParams();
   const location = useLocation();
 
@@ -78,15 +81,27 @@ export default function TopicMaterials() {
     <StaffFeatureLayout
       title="Subject Materials"
       subtitle={meta ? `${meta.subject_name} - ${meta.class_name} (${meta.term_name})` : ""}
+      showBack={false}
+      showHeader={false}
     >
       <div className="tpm-page">
         <section className="tpm-hero">
-          <div>
+          <div className="tpm-hero-copy">
+            <button type="button" className="academic-inner__back-btn tpm-back-btn" onClick={() => navigate(-1)}>
+              Back
+            </button>
             <span className="tps-pill">Topic materials</span>
             <h2>{meta?.subject_name || "Subject materials"}</h2>
             <p>{meta ? `${meta.class_name || "Class"} · ${meta.term_name || "Current term"}` : "Manage files for this subject."}</p>
           </div>
-          <div className="tpm-hero-mark" aria-hidden="true">TOPICS</div>
+          <div className="tpm-hero-art tps-hero-art" aria-hidden="true">
+            <div className="tps-art tps-art--main">
+              <img src={onlineTestArt} alt="" />
+            </div>
+            <div className="tps-art tps-art--alt">
+              <img src={bloggingArt} alt="" />
+            </div>
+          </div>
         </section>
 
         <section className="tpm-upload-card">
