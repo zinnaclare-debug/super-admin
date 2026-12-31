@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Staff;
 use App\Http\Controllers\Controller;
 use App\Jobs\GenerateQuestionBankQuestionsJob;
 use App\Models\AcademicSession;
+use App\Models\Term;
 use App\Models\QuestionBankGenerationJob;
 use App\Models\QuestionBankQuestion;
 use App\Models\Subject;

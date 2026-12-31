@@ -229,20 +229,27 @@ class AcademicSessionController extends Controller
             ->values()
             ->all();
 
-        if (empty($levels)) {
-            $levelsQuery = SchoolClass::query()
-                ->where('school_id', $schoolId)
-                ->where('academic_session_id', $session->id)
-                ->orderBy('id');
+        // The stored session-level list can become stale after class templates
+        // are edited. Always merge in levels from the actual session classes so
+        // configured classes remain visible on the session overview.
+        $classLevelsQuery = SchoolClass::query()
+            ->where('school_id', $schoolId)
+            ->where('academic_session_id', $session->id)
+            ->orderBy('id');
 
-            $levels = $this->onlyTemplateActive($levelsQuery, 'classes')
-                ->pluck('level')
-                ->map(fn ($value) => strtolower(trim((string) $value)))
-                ->filter(fn ($value) => $value !== '')
-                ->unique()
-                ->values()
-                ->all();
-        }
+        $classLevels = $this->onlyTemplateActive($classLevelsQuery, 'classes')
+            ->pluck('level')
+            ->map(fn ($value) => strtolower(trim((string) $value)))
+            ->filter(fn ($value) => $value !== '')
+            ->unique()
+            ->values()
+            ->all();
+
+        $levels = collect(array_merge($levels, $classLevels))
+            ->filter(fn ($value) => $value !== '')
+            ->unique()
+            ->values()
+            ->all();
 
         $data = [];
         foreach ($levels as $level) {
