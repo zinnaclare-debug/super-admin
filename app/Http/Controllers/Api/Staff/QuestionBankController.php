@@ -654,11 +654,12 @@ class QuestionBankController extends Controller
       ->where('term_subjects.school_id', $schoolId)
       ->where('term_subjects.teacher_user_id', $user->id)
       ->where('term_subjects.term_id', $currentTerm->id)
+      ->when(Schema::hasColumn('term_subjects', 'is_active'), fn ($query) => $query->where('term_subjects.is_active', true))
       ->join('subjects', 'subjects.id', '=', 'term_subjects.subject_id')
       ->join('terms', 'terms.id', '=', 'term_subjects.term_id')
       ->join('classes', 'classes.id', '=', 'term_subjects.class_id')
-      ->where('terms.academic_session_id', $session->id)
-      ->where('classes.academic_session_id', $session->id);
+      // Match Staff Results: a repaired class link must not hide an assigned subject.
+      ->where('terms.academic_session_id', $session->id);
 
     if (!empty($data['term_id'])) {
       $query->where('term_subjects.term_id', (int)$data['term_id']);
